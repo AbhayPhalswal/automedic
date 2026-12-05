@@ -1,7 +1,7 @@
 # Data card (owner: Pratham)
 
 `data/clean/records.jsonl` has **520 records**: 469 generic OBD-II codes, plus 51 warning-light sections (WagonR 11, Creta 32, Nexon 8).
-The schema is `config.RECORD_FIELDS`. 3 records have `flags`; 8 have `warnings`.
+The schema is `config.RECORD_FIELDS`. 3 records have `flags`; 7 have `warnings`.
 
 Rebuild it from the repo root, after putting the raw downloads in `data/raw/` as listed below:
 
@@ -51,5 +51,5 @@ Indian rules call these "BS-VI OBD stage I/II", not "OBD-II".
 - **No P0000–P0099.** Neither list has them, though O2 heater codes like P0030–P0064 are common.
 - **`causes` and `steps` are empty for every code.** Neither code list has them, and the only guide that does (Carley) can't be committed. So code answers give the meaning only. An openly licensed troubleshooting source would fix this.
 - **Manual records are per section, not per light.** Some records hold two lights. Nexon's warnings are a table, so its records are table rows run together.
-- **Warnings were extracted automatically.** WagonR has 5 records with warnings and Creta 3. Check a warning against its PDF page before quoting it in the demo.
+- **Warnings were extracted automatically, then checked by eye against the PDFs** (5 Dec). WagonR has 4 records with warnings and Creta 3. Two boxes were wrongly attached to a neighbouring item and were removed in `WRONG_WARNINGS`: the airbag warning on WagonR page 77 and the lighting-lever warning on page 82.
 - **Manual editions:** these are the current versions on each maker's site (Dec 2026), and model years may differ from a user's car.

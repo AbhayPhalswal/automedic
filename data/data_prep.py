@@ -370,6 +370,9 @@ MANUAL_LICENCE = ("Owner's manual, (c) the manufacturer; short excerpts quoted w
 WEAK_TITLE = re.compile(r"^(\d+-\d+(\s+BEFORE DRIVING)?|BEFORE DRIVING|Information|NOTICE|WARNING|CAUTION|\(Continued\)"
                         r"|Instrument Cluster|Warning and indicator lights( Information)?|.*Owner's Manual)$", re.I)
 MAX_WARNING_CHARS = 500  # longer = PDF reading order bled other text into the box; skip it
+# Checked by eye against the PDF: these boxes belong to a neighbouring item on the page, not this light.
+WRONG_WARNINGS = ("If AIRBAG warning light does not blink",            # WagonR p77, on the charge-light record
+                  "To avoid possible injury, do not oper- ate controls")  # WagonR p82, lighting lever
 
 
 def pick_title(section: str, text: str) -> str:
@@ -393,7 +396,8 @@ def warnings_in(section: str, text: str, split_boxes: bool = True) -> list[str]:
         parts = BOX.split(text)  # [before, label, body, label, body, ...]
         bodies = [b for lab, b in zip(parts[1::2], parts[2::2]) if lab.upper() != "NOTICE"]
     return [join(b) for b in bodies if b.strip() and len(b) <= MAX_WARNING_CHARS
-            and not re.match(r"\s*(Instrument Cluster|\d+-\d+)\b", b)]  # page header = not a box
+            and not re.match(r"\s*(Instrument Cluster|\d+-\d+)\b", b)  # page header = not a box
+            and not join(b).startswith(WRONG_WARNINGS)]
 
 
 def build_records(codes: pd.DataFrame, docs: list[dict]) -> list[dict]:
