@@ -24,7 +24,7 @@ import config
 
 EXAMPLES = [
     "What does P0420 mean?",
-    "p 0171 causes and fixes",
+    "P0300 on my WagonR",
     "Oil pressure warning light on my Creta",
     "My car shakes when idling",
 ]
@@ -38,7 +38,7 @@ CARS_TEXT = f"{', '.join(_cars[:-1])} or {_cars[-1]}"
 DECLINE_HELP = {
     "empty_query": ("Type a code or a question first.",
                     "For example, P0420, or “oil light on my Nexon”."),
-    "need_code": ("Those symptoms fit several codes.",
+    "need_code": ("AutoMedic needs the trouble code for this.",
                   "Ask your garage or use an OBD-II scanner to read the code, "
                   "then type it here, like P0420."),
     "unknown_code": ("{code} isn't in AutoMedic's code list.",
@@ -203,7 +203,9 @@ def render_result(result: dict, query: str, key: str) -> None:
             if match:
                 st.markdown(readout_html("Trouble code", code, match.get("title", "")), unsafe_allow_html=True)
             elif first.get("vehicle") and not first.get("code"):
-                st.markdown(readout_html(f"{first['vehicle']} warning light", title=first.get("title", "")),
+                # Not the record title: a manual page can cover several lights, so its title may
+                # name a neighbouring one (the Nexon pages are tables).
+                st.markdown(readout_html("From the owner's manual", title=f"{first['vehicle']} warning light"),
                             unsafe_allow_html=True)
             st.markdown(result["answer"])
             refs = sources_html(srcs)
@@ -218,10 +220,15 @@ def render_result(result: dict, query: str, key: str) -> None:
     with st.container(key=f"{'failed' if failed else 'decline'}_{key}"):
         if reason == "unknown_code" and code:
             st.markdown(readout_html("Trouble code", code, "No record", dim=True), unsafe_allow_html=True)
-        body = f'<p class="am-why">{html.escape(why)}</p><p class="am-next">{html.escape(next_step)}</p>'
-        # The pipeline's own words add detail for these two (e.g. "index missing").
+        # The pipeline's own words add detail (e.g. "index missing"). For need_code they say why:
+        # symptoms that fit several codes, or a light the car's manual pages don't cover. They
+        # already say what to do, so they replace the generic next step.
         said = (result.get("answer") or "").strip()
-        if reason in ("unknown_code", "error") and said and said != FAILED_TEXT:
+        own_words = reason in ("need_code", "unknown_code", "error") and said and said != FAILED_TEXT
+        body = f'<p class="am-why">{html.escape(why)}</p>'
+        if not (reason == "need_code" and own_words):
+            body += f'<p class="am-next">{html.escape(next_step)}</p>'
+        if own_words:
             body += f'<p class="am-said">{html.escape(said)}</p>'
         st.markdown(body, unsafe_allow_html=True)
         if result.get("detail"):
@@ -265,8 +272,10 @@ def main() -> None:
         st.markdown(
             '<div class="am-side-note">Answers come only from the dtcdb OBD-II code list '
             "(checked against the Delaware DMV list) and the warning-light pages of the "
-            f"{html.escape(', '.join(_cars[:-1]))} and {html.escape(_cars[-1])} owner's manuals."
-            "<br><br><b>Red light on?</b> Stop somewhere safe and switch off the engine first.</div>",
+            f"{html.escape(', '.join(_cars[:-1]))} and {html.escape(_cars[-1])} owner's manuals. "
+            "Safety warnings are quoted word for word from the manual."
+            "<br><br>The Delaware DMV says its list is “for information purposes only and is not "
+            "intended for use in vehicle repairs”.</div>",
             unsafe_allow_html=True)
 
     st.markdown('<div class="am-top"><span class="am-dot"></span><h1 class="am-name">AutoMedic</h1>'
