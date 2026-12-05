@@ -1,0 +1,8 @@
+# AutoMedic "Night drive" theme. Owner: Nikhil (app).
+[theme]
+base = "dark"
+primaryColor = "#3FD0D6"
+backgroundColor = "#121A21"
+secondaryBackgroundColor = "#18232C"
+textColor = "#DBE4EA"
+font = "sans-serif"
