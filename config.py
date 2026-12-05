@@ -64,16 +64,23 @@ TEST_SET_COLUMNS = ["id", "query", "expected", "expected_reason", "relevant_ids"
 # --------------------------------------------- retrieval (Abhay owns)
 EMBED_MODEL = "BAAI/bge-small-en-v1.5"   # free, 384-dim, runs on CPU via fastembed
 QUERY_PREFIX = "Represent this sentence for searching relevant passages: "
-CHUNK_SIZE_WORDS = 200      # ~260 tokens, well under bge-small's 512-token limit
-CHUNK_OVERLAP_WORDS = 40    # 20% overlap; most records fit in one chunk
+CHUNK_SIZE_WORDS = 120      # ~160 tokens. Chosen on the real data: long manual sections cover several
+CHUNK_OVERLAP_WORDS = 30    # lights, and 120/30 put the right page first for 15/16 light questions (200/40: 13/16)
 TOP_K = 5
 RRF_K = 60                  # Reciprocal Rank Fusion constant (Cormack et al., 2009)
 
-# Decline thresholds on the top hit's cosine similarity (not on the RRF score,
-# which is rank-based). Tuned on tests/test_set.csv with `python pipeline.py tune`.
-DECLINE_THRESHOLD = 0.70    # below this: decline (low_confidence)
-ANSWER_THRESHOLD = 0.80     # no code in the query and below this: ask for the code
+# Decline thresholds on the best hit's cosine similarity (not on the RRF score,
+# which is rank-based). Only questions without an OBD-II code use them.
+# Tuned on the real records with `python pipeline.py tune tests/tune_set.csv`: 42 questions, 35
+# decided by these thresholds (balanced accuracy 0.867), 7 by the light-name rule; 39/42 right.
+# Tuned on Abhay's own set, not on Harsha's test_set.csv, so the evaluation on test_set.csv
+# stays a held-out check. The tuning-set figures are in-sample: they also chose chunk size.
+DECLINE_THRESHOLD = 0.58    # below this: decline (low_confidence)
+ANSWER_THRESHOLD = 0.80     # generic code record at or above this: answer; between: ask for the code
+MANUAL_THRESHOLD = 0.67     # manual page of the user's car at or above this: answer
 
 # ------------------------------------------------- generation (Abhay owns)
-LLM_PROVIDER = "extractive"  # "extractive" needs no key; set after the team picks an LLM
-LLM_MODEL = ""
+# "gemini" uses GEMINI_API_KEY from the environment; with no key, or with
+# AUTOMEDIC_LLM=extractive, answers are assembled from the records themselves.
+LLM_PROVIDER = "gemini"
+LLM_MODEL = "gemini-3.1-flash-lite"   # cheapest Gemini text model open to new keys ($0.25 / $1.50 per 1M tokens, Dec 2026)

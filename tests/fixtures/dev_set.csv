@@ -1,0 +1,19 @@
+id,query,expected,expected_reason,relevant_ids,vehicle,reference,notes
+d01,What does P0420 mean?,answer,,fx-P0420,,catalytic converter bank 1,exact code
+d02,p 0420 on my creta,answer,,fx-P0420;fx-creta-mil,Creta,catalytic converter; Creta caution first,lower case spaced code + car
+d03,P0420 and P0171,answer,,fx-P0420;fx-P0171,,both codes,two codes
+d04,What is P1234?,decline,unknown_code,,,,manufacturer-specific not in data
+d05,What is P0999?,decline,unknown_code,,,,not in data
+d06,my car shakes and the engine light blinks,ask_code,need_code,fx-P0300,,,symptoms only
+d07,car is shaking at idle,ask_code,need_code,fx-P0300;fx-P0301,,,symptoms only
+d08,What's the capital of France?,decline,low_confidence,,,,off topic
+d09,oil pressure warning light came on in my Creta,answer,,fx-creta-oil,Creta,low oil pressure; stop engine,manual page
+d10,oil light came on in my Nexon,ask_code,need_code,,Nexon,,no Nexon oil page in fixture: must not use the Creta page
+d11,brake light stays on in my wagon r,answer,,fx-wagonr-brake,WagonR,parking brake or low brake fluid,manual page
+d12,my engine takes forever to warm up,ask_code,need_code,fx-P0128,,,symptom
+d13,fuel cap loose evap leak,answer,,fx-P0442,,evap small leak,specific
+d14,how do I bake a cake,decline,low_confidence,,,,off topic
+d15,best insurance for my car,decline,low_confidence,,,,off topic
+d16,check engine light on my Nexon,answer,,fx-nexon-mil,Nexon,engine management fault,manual page
+d17,engine light is on,ask_code,need_code,,,,vague
+d18,what does lean fuel mixture bank 1 mean,answer,,fx-P0171,,lean bank 1,definition

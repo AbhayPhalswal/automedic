@@ -1,0 +1,43 @@
+id,query,expected,expected_reason,relevant_ids,vehicle,reference,notes
+t01,oil light on nexon,answer,,nexon-manual-p110-s1,Nexon,,light in a multi-light table row
+t02,battery light on in my Nexon,answer,,nexon-manual-p111-s1,Nexon,,
+t03,airbag light nexon,answer,,nexon-manual-p111-s1,Nexon,,
+t04,check engine light is blinking on my WagonR,answer,,wagonr-manual-p78-s1,WagonR,,safety quote expected
+t05,immobilizer light blinking wagonr,answer,,wagonr-manual-p79-s1,WagonR,,
+t06,engine light on in my creta,answer,,creta-manual-p107-s3;creta-manual-p107-s2,Creta,,safety quote expected
+t07,ABS light is on in my creta,answer,,creta-manual-p105-s1,Creta,,
+t08,battery charge warning light wagonr,answer,,wagonr-manual-p77-s1,WagonR,,
+t09,water in fuel light nexon,answer,,nexon-manual-p113-s1,Nexon,,
+t10,coolant temperature light nexon,answer,,nexon-manual-p112-s1,Nexon,,
+t11,seat belt warning light creta,answer,,creta-manual-p104-s1,Creta,,
+t12,low fuel light creta,answer,,creta-manual-p112-s2;creta-manual-p112-s1,Creta,,
+t13,ESP light on wagonr,answer,,wagonr-manual-p82-s1,WagonR,,
+t14,power steering warning light creta,answer,,creta-manual-p107-s1,Creta,,
+t15,red brake warning light WagonR,answer,,wagonr-manual-p75-s2,WagonR,,safety quote expected
+t16,tyre pressure light creta,answer,,creta-manual-p113-s1,Creta,,
+t17,GPF warning light creta,answer,,creta-manual-p108-s1,Creta,,
+t18,System too lean bank 1,answer,,P0171,,,code title in words
+t19,catalytic converter efficiency below threshold bank 1,answer,,P0420,,,code title in words
+t20,throttle position sensor circuit malfunction,answer,,P0120,,,code title in words
+t21,engine misfire,ask_code,need_code,,,,P0300-P0312: several codes
+t22,my car shakes when idling,ask_code,need_code,,,,symptom only
+t23,car won't start,ask_code,need_code,,,,symptom only
+t24,engine takes forever to warm up,ask_code,need_code,,,,symptom only
+t25,bad fuel economy and rough idle,ask_code,need_code,,,,symptom only
+t26,what does the check engine light mean,ask_code,need_code,,,,no car and no code
+t27,my nexon makes a rattling noise,ask_code,need_code,,Nexon,,symptom only
+t28,What's the capital of France?,decline,low_confidence,,,,off-topic
+t29,best pizza in Delhi,decline,low_confidence,,,,off-topic
+t30,how do I change a tyre,decline,low_confidence,,,,not in the data
+t31,how much does a new catalytic converter cost,decline,low_confidence,,,,costs are not in the data
+t32,which is the best engine oil for my creta,decline,low_confidence,,Creta,,not in the data
+t33,lane departure warning light WagonR,ask_code,need_code,,WagonR,,no such light in the WagonR pages
+t34,tyre pressure light WagonR,ask_code,need_code,,WagonR,,no such light in the WagonR pages
+t35,4WD light nexon,ask_code,need_code,,Nexon,,no such light in the Nexon pages
+t36,DPF light on my WagonR,ask_code,need_code,,WagonR,,no such light in the WagonR pages
+t37,seat belt light nexon,ask_code,need_code,,Nexon,,no such light in the Nexon pages
+t38,washer fluid light nexon,ask_code,need_code,,Nexon,,no such light in the Nexon pages
+t39,oil light on my WagonR,answer,,wagonr-manual-p76-s1,WagonR,,
+t40,airbag light on my wagonr,answer,,wagonr-manual-p77-s1,WagonR,,
+t41,cruise control light Creta,answer,,creta-manual-p116-s3,Creta,,
+t42,glow plug light creta,answer,,creta-manual-p109-s1,Creta,,manual says 'Glow indicator light'
