@@ -131,7 +131,7 @@ def safety_check(answer: str, by_n: dict[int, dict]) -> tuple[int, int]:
     return len(lines), ok
 
 
-def evaluate(llm: str, sleep: float = 0.0) -> dict:
+def evaluate(llm: str, sleep: float = 0.0, out_dir: Path = RESULTS_DIR) -> dict:
     os.environ["AUTOMEDIC_LLM"] = llm
     import pipeline  # after AUTOMEDIC_LLM is set
 
@@ -194,12 +194,12 @@ def evaluate(llm: str, sleep: float = 0.0) -> dict:
               f"{r['reason']:<14} {r['mode']:<10} {row['query']}", flush=True)
 
     summary = summarise(results, llm)
-    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
-    with (RESULTS_DIR / f"eval_{llm}.csv").open("w", encoding="utf-8", newline="") as fh:
+    out_dir.mkdir(parents=True, exist_ok=True)
+    with (out_dir / f"eval_{llm}.csv").open("w", encoding="utf-8", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=list(results[0]))
         w.writeheader()
         w.writerows(results)
-    (RESULTS_DIR / f"summary_{llm}.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+    (out_dir / f"summary_{llm}.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
     return summary
 
 
@@ -240,12 +240,14 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--llm", choices=["extractive", "gemini"], default="extractive")
     ap.add_argument("--sleep", type=float, default=0.0, help="seconds between Gemini calls")
+    ap.add_argument("--out", type=Path, default=RESULTS_DIR,
+                    help="folder for the results (default tests/results, the held-out run)")
     args = ap.parse_args()
     if args.llm == "gemini" and not (os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")):
         sys.exit("--llm gemini needs GEMINI_API_KEY in the environment.")
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
-    summary = evaluate(args.llm, args.sleep)
+    summary = evaluate(args.llm, args.sleep, args.out)
     print(json.dumps({k: v for k, v in summary.items() if k != "failed"}, indent=2))
     print("failed:", ", ".join(summary["failed"]) or "none")
 

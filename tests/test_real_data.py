@@ -110,3 +110,27 @@ def test_no_lights_reply_is_not_read_as_a_light():
     assert again["reason"] == "need_code", again["answer"]
     assert "covers that light" not in again["answer"] and "Which car" not in again["answer"]
     assert "warning light on the dashboard" not in again["answer"]
+
+
+@pytest.mark.parametrize("query", ["airbag warning light creta", "air bag light on my creta"])
+def test_creta_air_bag_page_answers_airbag(query):
+    out = pipeline.answer(query)
+    assert not out["declined"] and "creta-manual-p103-s2" in {s["id"] for s in out["sources"]}
+
+
+@pytest.mark.parametrize("query", ["what's the on-road price of a Nexon", "best engine oil for my creta",
+                                   "insurance cost for my wagonr"])
+def test_price_and_recommendation_questions_declined(query):
+    out = pipeline.answer(query)
+    assert out["declined"] and out["reason"] == "low_confidence" and out["answer"] == pipeline.OUT_OF_SCOPE_TEXT
+
+
+def test_a_code_with_cost_is_still_explained():
+    out = pipeline.answer("P0420 repair cost")
+    assert not out["declined"] and "P0420" in {s["code"] for s in out["sources"]}
+
+
+def test_cost_question_after_follow_up_questions_declined():
+    asked, cost = _chat("my car shakes when idling", "how much will it cost to fix")
+    assert asked["reason"] == "need_code"
+    assert cost["declined"] and cost["reason"] == "low_confidence"

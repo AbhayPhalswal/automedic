@@ -216,3 +216,22 @@ def test_mentions_light_ignores_no_lights():
     assert pipeline.mentions_light("the oil light is on")
     assert not pipeline.mentions_light("no lights on the dashboard")
     assert not pipeline.mentions_light("my car shakes, no warning lights")
+
+
+@pytest.mark.parametrize("q,caught", [
+    ("what's the on-road price of a Nexon", True),
+    ("how much does a new catalytic converter cost", True),
+    ("insurance for my creta", True),
+    ("how often should I service my wagonr", True),
+    ("which is the best engine oil for my creta", True),
+    ("oil light on nexon", False),
+    ("low fuel light creta", False),
+    ("service engine soon light on my wagonr", False),
+    ("my car shakes when idling", False),
+])
+def test_out_of_scope_rule(q, caught):
+    assert bool(pipeline.OUT_OF_SCOPE_RE.search(q)) == caught
+
+
+def test_air_bag_matches_airbag():
+    assert pipeline._light_tokens("Air bag warning light") == pipeline._light_tokens("airbag warning light")
