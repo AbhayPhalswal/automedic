@@ -73,6 +73,11 @@ def test_query_synonyms():
     assert pipeline.expand_query("how do I change a tyre") == "how do I change a tyre"
 
 
+def test_light_terms():
+    assert pipeline._light_terms("the oil light keeps blinking on my Wagon R") == ["oil"]
+    assert pipeline._light_terms("warning light on my creta") == []
+
+
 def test_chunking_overlap():
     rec = {"id": "x", "code": "P0000", "title": "t", "description": " ".join(f"w{i}" for i in range(450)),
            "causes": [], "steps": []}

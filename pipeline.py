@@ -23,7 +23,8 @@ Design notes
 - A code question about a named car also cites that car's check-engine-light page, picked by
   rule (_find_mil_pages), since a stored powertrain code is what turns that light on.
 - A question about a light on a named car searches only that car's manual; everyday names
-  ("battery light") are expanded to the manual's words (QUERY_SYNONYMS).
+  ("battery light") are expanded to the manual's words (QUERY_SYNONYMS), and the page must name
+  the light asked about (_names_light) or the question is treated as "ask for the code".
 - Sources are built in code from the records. The LLM only writes the explanation and cites [n];
   citations to numbers that don't exist are removed. Without an API key (or if the LLM fails)
   the answer is assembled from the records themselves ("extractive" mode).
@@ -68,6 +69,13 @@ QUERY_SYNONYMS = [
     (re.compile(r"\b(tyre|tire)\s+(pressure\s+)?(warning\s+)?(light|lamp)\b|\btpms\b", re.I),
      "low tyre pressure warning light"),
 ]
+# Words in a light question that don't say which light it is.
+GENERIC_LIGHT_WORDS = frozenset("""
+    light lights lamp lamps warning warnings indicator indicators telltale tell tale symbol icon sign
+    on in my the a an is it its of to car came come comes coming keeps keep stays stay staying still
+    blinking blinks blink flashing flashes flash lit up turned what why does do mean means meaning
+    dashboard dash showing shows show appeared appears red orange yellow amber green blue cluster
+""".split())
 TEXT_VERSION = 2  # bump when record_text/chunking changes, so old index/ folders get rebuilt
 
 
@@ -418,6 +426,43 @@ def _manual_for_code(query: str, vehicle: str) -> list[dict]:
 
 
 # ------------------------------------------------------------------ decision
+def _light_terms(query: str) -> list[str]:
+    """The words of a light question that say which light: 'oil light on my Nexon' -> ['oil']."""
+    return [t for t in tokenize(strip_vehicle(query)) if t not in GENERIC_LIGHT_WORDS and len(t) > 1]
+
+
+def _names_light(query: str, rec: dict) -> bool:
+    """Does the page name the light asked about? Similarity alone can't tell: a WagonR page about
+    ABS scores as high for 'tyre pressure light' as real answers do, and the WagonR pages have no
+    tyre pressure light. The query's rarest word (or the rarest word of its synonym) must appear."""
+    terms = _light_terms(query)
+    if not terms:
+        return False
+    idf = _load_index().bm25.idf
+    rarest = lambda ts: max(ts, key=lambda t: idf.get(t, float("inf")))  # noqa: E731
+    wanted = {rarest(terms)}
+    for rx, words in QUERY_SYNONYMS:
+        if rx.search(query) and (alt := [t for t in tokenize(words) if t not in GENERIC_LIGHT_WORDS]):
+            wanted.add(rarest(alt))
+    tokens = set(tokenize(record_text(rec)))
+    return any(t in tokens if len(t) <= 4 else any(tok.startswith(t[:6]) for tok in tokens)
+               for t in wanted)
+
+
+def _assess(query: str, hits: list[dict]) -> tuple[list[dict], float, bool, str | None]:
+    """(hits to answer from, best cosine, best is a page of the user's manual, forced reason).
+
+    For a light on a named car, only pages that name that light count; if none does, the light
+    isn't in the pages we have, so ask for the code rather than answer from a neighbouring page.
+    """
+    if find_vehicle(query) and not find_codes(query) and LIGHT_RE.search(query):
+        hits = [h for h in hits if _names_light(query, h)]
+        if not hits:
+            return [], 0.0, False, "need_code"
+    cos, manual = _features(query, hits)
+    return hits, cos, manual, None
+
+
 def _features(query: str, hits: list[dict]) -> tuple[float, bool]:
     """(best cosine among the hits, whether that hit is a manual page of the car the user named)."""
     if not hits:
@@ -453,6 +498,7 @@ Cover, as far as the sources allow: what the code or light means, likely causes,
 Use plain language and at most 180 words. Use short bullet lists for causes and steps.
 Do not add facts, numbers, costs or advice the sources don't contain.
 If the sources give no causes or fixes for a code, say in one sentence that they only give its meaning. Never supply causes or fixes from general knowledge.
+Don't explain what a code's technical terms mean or imply beyond the sources' own words.
 Do not write safety warnings; they are added separately from the car's manual.
 If the sources don't answer the question, reply with exactly: INSUFFICIENT"""
 
@@ -593,15 +639,15 @@ def _answer(query: str) -> dict:
             if h["code"] and is_manufacturer_specific(h["code"]):
                 notes.append(f"{h['code']} is manufacturer-specific: its meaning can differ between makes.")
     else:
-        hits = retrieve(query, k=config.TOP_K)
-        confidence, top_is_manual = _features(query, hits)
-        reason = decide(confidence, top_is_manual, *_thresholds())
+        hits, confidence, top_is_manual, forced = _assess(query, retrieve(query, k=config.TOP_K))
+        reason = forced or decide(confidence, top_is_manual, *_thresholds())
         if reason == "low_confidence":
             return _declined(reason, LOW_CONFIDENCE_TEXT, confidence=confidence)
         if reason == "need_code":
             text = NEED_CODE_TEXT if not vehicle else (
-                f"I couldn't match that to one page of the {vehicle} owner's manual or to one trouble "
-                "code. Please share the OBD-II code from a scanner (for example P0420).")
+                f"I couldn't match that to a page of the {vehicle} owner's manual that I have, or to "
+                "one trouble code. Please share the OBD-II code from a scanner (for example P0420), "
+                "or check the warning-light section of your owner's manual.")
             return _declined(reason, text, confidence=confidence)
         # answer from the hits about as relevant as the best one, best first: the decision was
         # made on that hit, so it must lead (and if it is a page of the user's manual, pages lead)
@@ -655,33 +701,41 @@ def tune(csv_path: Path | None = None) -> dict:
         q = r["query"].strip()
         if find_codes(q):
             continue
-        cos, manual = _features(q, retrieve(q, k=config.TOP_K))
-        feats.append({"query": q, "expected": r["expected"].strip(), "cosine": cos, "manual": manual})
-    if not feats:
+        _, cos, manual, forced = _assess(q, retrieve(q, k=config.TOP_K))
+        feats.append({"query": q, "expected": r["expected"].strip(), "cosine": cos, "manual": manual,
+                      "forced": forced})
+    # rows settled by rule (a light the car's pages don't name) don't depend on the thresholds,
+    # so they are left out of the score: they would only shift the class weights
+    tunable = [f for f in feats if not f["forced"]]
+    if not tunable:
         raise ValueError("No test rows without a code: nothing to tune.")
     want = {"answer": None, "decline": "low_confidence", "ask_code": "need_code"}
     grid = [round(x / 100, 2) for x in range(40, 100)]
-    has_manual = any(f["manual"] for f in feats)
+    has_manual = any(f["manual"] for f in tunable)
     scored = []
     for d in grid:
         for a in (x for x in grid if x >= d):
             for m in ((x for x in grid if x >= d) if has_manual else [a]):
                 per_class: dict[str, list[int]] = {}
-                for f in feats:
+                for f in tunable:
                     ok = decide(f["cosine"], f["manual"], d, a, m) == want.get(f["expected"], "?")
                     per_class.setdefault(f["expected"], []).append(int(ok))
                 score = sum(sum(v) / len(v) for v in per_class.values()) / len(per_class)
                 # among equally good settings, prefer the one furthest from every query's cosine
                 margin = min(min(abs(f["cosine"] - d), abs(f["cosine"] - (m if f["manual"] else a)))
-                             for f in feats)
+                             for f in tunable)
                 scored.append((score, margin, d, a, m))
     score, _, d, a, m = max(scored)
     for f in sorted(feats, key=lambda f: f["cosine"]):
-        got = decide(f["cosine"], f["manual"], d, a, m) or "answer"
+        got = f["forced"] or decide(f["cosine"], f["manual"], d, a, m) or "answer"
         mark = "  " if got == ("answer" if f["expected"] == "answer" else want.get(f["expected"])) else "XX"
         print(f"{mark} {f['cosine']:.3f}  manual={int(f['manual'])}  expected={f['expected']:<8} got={got:<14} {f['query'][:60]}")
+    overall = [int((f["forced"] or decide(f["cosine"], f["manual"], d, a, m)) == want.get(f["expected"], "?"))
+               for f in feats]
     result = {"DECLINE_THRESHOLD": d, "ANSWER_THRESHOLD": a, "MANUAL_THRESHOLD": m,
-              "balanced_accuracy": round(score, 3), "rows_tuned": len(feats)}
+              "balanced_accuracy": round(score, 3), "rows_tuned": len(tunable),
+              "rows_settled_by_rule": len(feats) - len(tunable),
+              "accuracy_all_rows": round(sum(overall) / len(overall), 3)}
     print(json.dumps(result, indent=2))
     print("Copy the three thresholds into config.py.")
     return result

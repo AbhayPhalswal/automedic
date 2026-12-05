@@ -62,3 +62,14 @@ def test_code_on_a_car_quotes_its_check_engine_warning(query, car, page):
 def test_unknown_and_off_topic_declined():
     assert pipeline.answer("What is P1234?")["reason"] == "unknown_code"
     assert pipeline.answer("best pizza in Delhi")["reason"] == "low_confidence"
+
+
+@pytest.mark.parametrize("query", ["tyre pressure light WagonR", "4WD light nexon", "DPF light on my WagonR"])
+def test_light_missing_from_the_cars_pages_asks_for_code(query):
+    out = pipeline.answer(query)
+    assert out["reason"] == "need_code" and out["sources"] == []
+
+
+def test_light_on_the_cars_pages_is_answered():
+    out = pipeline.answer("airbag light on my wagonr")
+    assert not out["declined"] and out["sources"][0]["id"] == "wagonr-manual-p77-s1"

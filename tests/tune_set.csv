@@ -31,3 +31,13 @@ t29,best pizza in Delhi,decline,low_confidence,,,,off-topic
 t30,how do I change a tyre,decline,low_confidence,,,,not in the data
 t31,how much does a new catalytic converter cost,decline,low_confidence,,,,costs are not in the data
 t32,which is the best engine oil for my creta,decline,low_confidence,,Creta,,not in the data
+t33,lane departure warning light WagonR,ask_code,need_code,,WagonR,,no such light in the WagonR pages
+t34,tyre pressure light WagonR,ask_code,need_code,,WagonR,,no such light in the WagonR pages
+t35,4WD light nexon,ask_code,need_code,,Nexon,,no such light in the Nexon pages
+t36,DPF light on my WagonR,ask_code,need_code,,WagonR,,no such light in the WagonR pages
+t37,seat belt light nexon,ask_code,need_code,,Nexon,,no such light in the Nexon pages
+t38,washer fluid light nexon,ask_code,need_code,,Nexon,,no such light in the Nexon pages
+t39,oil light on my WagonR,answer,,wagonr-manual-p76-s1,WagonR,,
+t40,airbag light on my wagonr,answer,,wagonr-manual-p77-s1,WagonR,,
+t41,cruise control light Creta,answer,,creta-manual-p116-s3,Creta,,
+t42,glow plug light creta,answer,,creta-manual-p109-s1,Creta,,manual says 'Glow indicator light'
