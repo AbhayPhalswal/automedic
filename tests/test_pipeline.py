@@ -1,0 +1,137 @@
+"""Pipeline tests on the hand-written fixture. No API key needed (extractive mode).
+
+The first run downloads bge-small (~130 MB) into .cache/. Run: pytest tests/test_pipeline.py
+"""
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+import config  # noqa: E402
+import pipeline  # noqa: E402
+
+FIXTURE = ROOT / "tests" / "fixtures" / "sample_records.jsonl"
+DEV_SET = ROOT / "tests" / "fixtures" / "dev_set.csv"
+
+
+@pytest.fixture(scope="module", autouse=True)
+def fixture_index(tmp_path_factory):
+    mp = pytest.MonkeyPatch()
+    mp.setenv("AUTOMEDIC_LLM", "extractive")
+    # thresholds tuned on this fixture, so the tests don't move when config.py is re-tuned on real data
+    mp.setattr(config, "DECLINE_THRESHOLD", 0.57)
+    mp.setattr(config, "ANSWER_THRESHOLD", 0.80)
+    mp.setattr(config, "MANUAL_THRESHOLD", 0.73)
+    pipeline.configure(FIXTURE, tmp_path_factory.mktemp("index"))
+    yield
+    pipeline.configure()
+    mp.undo()
+
+
+# ------------------------------------------------------------------ helpers
+def test_find_codes_normalises():
+    assert pipeline.find_codes("p 0420, P-0171 and P0420 again") == ["P0420", "P0171"]
+    assert pipeline.find_codes("my 2019 Creta") == []
+
+
+def test_find_vehicle():
+    assert pipeline.find_vehicle("brake light on my Wagon R") == "WagonR"
+    assert pipeline.find_vehicle("creta") == "Creta"
+    assert pipeline.find_vehicle("my car") == ""
+
+
+def test_manufacturer_specific():
+    assert pipeline.is_manufacturer_specific("P1234")
+    assert pipeline.is_manufacturer_specific("U2100")
+    assert not pipeline.is_manufacturer_specific("P0420")
+
+
+def test_chunking_overlap():
+    rec = {"id": "x", "code": "P0000", "title": "t", "description": " ".join(f"w{i}" for i in range(450)),
+           "causes": [], "steps": []}
+    chunks = pipeline.chunk_record(rec, size=200, overlap=40)
+    assert len(chunks) == 3
+    first, second = chunks[0]["text"].split(), chunks[1]["text"].split()
+    assert first[-40:] == second[-200:][:40]  # 40 words shared
+    assert chunks[1]["text"].startswith("P0000 t")  # header kept on later chunks
+
+
+# ------------------------------------------------------------------ retrieval
+def test_exact_code_first():
+    hits = pipeline.retrieve("whats p0420")
+    assert hits[0]["id"] == "fx-P0420" and hits[0]["match"] == "exact"
+
+
+def test_hybrid_finds_symptom():
+    ids = [h["id"] for h in pipeline.retrieve("evap leak fuel cap")]
+    assert ids[0] == "fx-P0442"
+
+
+def test_other_cars_manuals_never_retrieved():
+    for q in ["oil light came on in my Nexon", "oil pressure light"]:
+        assert all(h["vehicle"] in ("", "Nexon") for h in pipeline.retrieve(q, k=10)), q
+    assert all(not h["vehicle"] for h in pipeline.retrieve("oil pressure light", k=10))
+
+
+# ------------------------------------------------------------------ answer
+def test_answer_cites_sources():
+    out = pipeline.answer("What does P0420 mean?")
+    assert not out["declined"] and out["reason"] is None
+    assert "[1]" in out["answer"]
+    assert out["sources"][0]["id"] == "fx-P0420" and out["sources"][0]["n"] == 1
+
+
+def test_safety_quote_comes_first_and_is_verbatim():
+    out = pipeline.answer("p 0420 on my creta")
+    quote = "CAUTION (fixture text): Driving for a long time with the malfunction indicator lamp on may damage the emission control system."
+    assert out["answer"].startswith("> ⚠️ **From the Creta owner's manual, p. 140:**")
+    assert quote in out["answer"]
+    assert {s["id"] for s in out["sources"]} == {"fx-P0420", "fx-creta-mil"}
+
+
+def test_no_safety_quote_without_a_car():
+    out = pipeline.answer("What does P0420 mean?")
+    assert "⚠️" not in out["answer"]
+
+
+def test_unknown_code_declined_not_answered_from_neighbour():
+    out = pipeline.answer("What is P0999?")
+    assert out["declined"] and out["reason"] == "unknown_code" and out["sources"] == []
+
+
+def test_manufacturer_specific_unknown_code_explained():
+    out = pipeline.answer("What is P1234?")
+    assert out["reason"] == "unknown_code" and "manufacturer-specific" in out["answer"]
+
+
+def test_symptoms_ask_for_code():
+    out = pipeline.answer("my engine takes forever to warm up")
+    assert out["declined"] and out["reason"] == "need_code" and "OBD-II code" in out["answer"]
+
+
+def test_off_topic_declined():
+    out = pipeline.answer("What's the capital of France?")
+    assert out["declined"] and out["reason"] == "low_confidence"
+
+
+def test_wrong_manual_never_used():
+    out = pipeline.answer("oil light came on in my Nexon")
+    assert all(s["vehicle"] != "Creta" for s in out["sources"])
+    assert "Creta" not in out["answer"]
+    assert out["reason"] == "need_code"
+
+
+def test_disagreement_flag_shown():
+    out = pipeline.answer("P0171")
+    assert "Sources disagree" in out["answer"] and "Delaware" in out["answer"]
+
+
+def test_empty_query():
+    assert pipeline.answer("   ")["reason"] == "empty_query"
+
+
+def test_tune_recovers_fixture_thresholds():
+    result = pipeline.tune(DEV_SET)
+    assert result["balanced_accuracy"] == 1.0

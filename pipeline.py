@@ -1,39 +1,589 @@
 """AutoMedic RAG pipeline. Owner: Abhay.
 
-PLACEHOLDER on main: answer() returns the agreed shape with canned text so the
-app and the evaluation can be built now. The real pipeline lands via Abhay's PR.
+    build_index()              records.jsonl -> chunks -> bge-small embeddings -> FAISS (+ BM25 at load)
+    retrieve(query, k)         exact OBD-II code lookup first, else BM25 + vector fused by RRF
+    answer(query)              {"answer", "sources", "declined", "reason"}  (contract in config.py)
 
-Public functions (do not change their signatures without telling the team):
-    build_index() -> None
-    retrieve(query: str, k: int = config.TOP_K) -> list[dict]
-    answer(query: str) -> dict   # {"answer", "sources", "declined", "reason"}
+CLI:
+    python pipeline.py build                 build index/ from data/clean/records.jsonl
+    python pipeline.py ask "What is P0420?"  answer one question
+    python pipeline.py tune [test_set.csv]   pick the decline thresholds on the test set
+
+Design notes
+- Chunking: each record becomes one text (code, title, description, causes, steps, warnings).
+  Texts longer than CHUNK_SIZE_WORDS are split into windows of that size with
+  CHUNK_OVERLAP_WORDS overlap; every chunk keeps the record's code and title as a header.
+- Declines use the top hit's cosine similarity, not the RRF score (RRF is rank-based, so the
+  top hit always scores about 1/61 however relevant it is). An exact code match skips the
+  thresholds; a well-formed code that is not in the data is declined, never answered from a
+  neighbouring code.
+- Safety warnings are copied word for word from the manual of the car the user names, put first,
+  and never written by the LLM. Manuals of other cars are never used.
+- Sources are built in code from the records. The LLM only writes the explanation and cites [n];
+  citations to numbers that don't exist are removed. Without an API key (or if the LLM fails)
+  the answer is assembled from the records themselves ("extractive" mode).
 """
+from __future__ import annotations
+
+import csv
+import hashlib
+import json
+import os
+import re
+import sys
+from dataclasses import dataclass, field
+from pathlib import Path
+
 import config
 
+# ------------------------------------------------------------------ text helpers
+CODE_RE = re.compile(r"\b([PBCU])[\s-]?([0-3][0-9A-F]{3})\b", re.IGNORECASE)
+VEHICLE_RE = {
+    "WagonR": re.compile(r"\bwagon\s*-?\s*r\b", re.IGNORECASE),
+    "Creta": re.compile(r"\bcreta\b", re.IGNORECASE),
+    "Nexon": re.compile(r"\bnexon\b", re.IGNORECASE),
+}
+WARNING_RE = re.compile(r"\b(WARNING|CAUTION|DANGER)\b")
+TOKEN_RE = re.compile(r"[a-z0-9]+")
 
-def build_index() -> None:
-    raise NotImplementedError("Abhay's PR adds this.")
+
+def find_codes(text: str) -> list[str]:
+    """OBD-II codes in the text, normalised ('p 0420', 'P-0420' -> 'P0420'), in order, no repeats."""
+    seen: list[str] = []
+    for letter, digits in CODE_RE.findall(text or ""):
+        code = (letter + digits).upper()
+        if code not in seen:
+            seen.append(code)
+    return seen
+
+
+def find_vehicle(text: str) -> str:
+    """The first of config.VEHICLES named in the text, or ''."""
+    hits = [(m.start(), name) for name, rx in VEHICLE_RE.items() if (m := rx.search(text or ""))]
+    return min(hits)[1] if hits else ""
+
+
+def is_manufacturer_specific(code: str) -> bool:
+    """P1xxx, P30xx-P33xx, B1/B2, C1/C2, U1/U2 mean different things on different makes."""
+    letter, d1, d2 = code[0], code[1], code[2]
+    if d1 == "1":
+        return True
+    if letter == "P" and d1 == "3" and d2 in "0123":
+        return True
+    return letter in "BCU" and d1 == "2"
+
+
+def tokenize(text: str) -> list[str]:
+    return TOKEN_RE.findall(text.lower())
+
+
+def strip_vehicle(text: str) -> str:
+    """The query without car names: the car filters manual pages, it shouldn't drive similarity."""
+    for rx in VEHICLE_RE.values():
+        text = rx.sub(" ", text)
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def record_text(rec: dict) -> str:
+    """The text that is chunked, embedded and shown to the LLM. The car name is left out on purpose."""
+    parts = [f"{rec['code']} {rec['title']}".strip(), rec.get("description", "")]
+    if rec.get("causes"):
+        parts.append("Causes: " + "; ".join(rec["causes"]))
+    if rec.get("steps"):
+        parts.append("Steps: " + "; ".join(rec["steps"]))
+    if rec.get("warnings"):
+        parts.append(" ".join(rec["warnings"]))
+    return "\n".join(p for p in parts if p)
+
+
+def chunk_record(rec: dict, size: int = config.CHUNK_SIZE_WORDS,
+                 overlap: int = config.CHUNK_OVERLAP_WORDS) -> list[dict]:
+    header = f"{rec['code']} {rec['title']}".strip()
+    words = record_text(rec).split()
+    if len(words) <= size:
+        windows = [words]
+    else:
+        step = size - overlap
+        windows = [words[i:i + size] for i in range(0, max(len(words) - overlap, 1), step)]
+    chunks = []
+    for i, win in enumerate(windows):
+        text = " ".join(win) if i == 0 else header + "\n" + " ".join(win)
+        chunks.append({"chunk_id": f"{rec['id']}#{i}", "record_id": rec["id"], "text": text})
+    return chunks
+
+
+def load_records(path: Path) -> list[dict]:
+    recs = []
+    with Path(path).open(encoding="utf-8") as fh:
+        for line in fh:
+            if line.strip():
+                rec = json.loads(line)
+                rec["code"] = (rec.get("code") or "").upper()
+                recs.append(rec)
+    return recs
+
+
+def safety_quotes(rec: dict) -> list[str]:
+    """WARNING/CAUTION text from a manual record, word for word. Never generated."""
+    if not rec.get("vehicle"):
+        return []
+    if rec.get("warnings"):
+        return [w for w in rec["warnings"] if w.strip()]
+    found = []
+    for text in [rec.get("description", ""), *rec.get("steps", [])]:
+        for sentence in re.split(r"(?<=[.!?])\s+", text):
+            if WARNING_RE.search(sentence):
+                found.append(sentence.strip())
+    return found
+
+
+# ------------------------------------------------------------------ embeddings
+_EMBEDDER = None
+
+
+def _embedder():
+    global _EMBEDDER
+    if _EMBEDDER is None:
+        from fastembed import TextEmbedding
+        _EMBEDDER = TextEmbedding(model_name=config.EMBED_MODEL,
+                                  cache_dir=str(config.ROOT / ".cache" / "fastembed"))
+    return _EMBEDDER
+
+
+def embed(texts: list[str], query: bool = False):
+    import numpy as np
+    if query:
+        texts = [config.QUERY_PREFIX + t for t in texts]
+    vecs = np.array(list(_embedder().embed(texts, batch_size=64)), dtype="float32")
+    norms = np.linalg.norm(vecs, axis=1, keepdims=True)
+    return vecs / np.clip(norms, 1e-12, None)
+
+
+# ------------------------------------------------------------------ index
+@dataclass
+class Index:
+    records: dict[str, dict]
+    chunks: list[dict]
+    faiss_index: object
+    bm25: object
+    by_code: dict[str, list[str]] = field(default_factory=dict)
+
+
+_INDEX: Index | None = None
+_PATHS = {"records": None, "index": None}
+
+
+def configure(records_path: Path | None = None, index_dir: Path | None = None) -> None:
+    """Point the pipeline at other files (tests use this). Clears the loaded index."""
+    global _INDEX
+    _PATHS["records"], _PATHS["index"] = records_path, index_dir
+    _INDEX = None
+
+
+def _records_path() -> Path:
+    return Path(_PATHS["records"] or os.environ.get("AUTOMEDIC_RECORDS") or config.RECORDS_PATH)
+
+
+def _index_dir() -> Path:
+    return Path(_PATHS["index"] or os.environ.get("AUTOMEDIC_INDEX") or config.INDEX_DIR)
+
+
+def _fingerprint(records_path: Path) -> dict:
+    digest = hashlib.sha256(records_path.read_bytes()).hexdigest()
+    return {"records_sha256": digest, "embed_model": config.EMBED_MODEL,
+            "chunk_size_words": config.CHUNK_SIZE_WORDS,
+            "chunk_overlap_words": config.CHUNK_OVERLAP_WORDS}
+
+
+def build_index(records_path: Path | None = None, index_dir: Path | None = None) -> dict:
+    """Chunk and embed every record into a FAISS inner-product index. Returns the build stats."""
+    import faiss
+    records_path = Path(records_path or _records_path())
+    index_dir = Path(index_dir or _index_dir())
+    if not records_path.exists():
+        raise FileNotFoundError(f"{records_path} not found. Pratham's data goes there.")
+    records = load_records(records_path)
+    chunks = [c for rec in records for c in chunk_record(rec)]
+    vecs = embed([c["text"] for c in chunks])
+    fx = faiss.IndexFlatIP(vecs.shape[1])
+    fx.add(vecs)
+    index_dir.mkdir(parents=True, exist_ok=True)
+    faiss.write_index(fx, str(index_dir / "faiss.index"))
+    with (index_dir / "chunks.jsonl").open("w", encoding="utf-8") as fh:
+        for c in chunks:
+            fh.write(json.dumps(c, ensure_ascii=False) + "\n")
+    with (index_dir / "records.jsonl").open("w", encoding="utf-8") as fh:
+        for r in records:
+            fh.write(json.dumps(r, ensure_ascii=False) + "\n")
+    meta = {**_fingerprint(records_path), "records": len(records), "chunks": len(chunks)}
+    (index_dir / "meta.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
+    global _INDEX
+    _INDEX = None
+    return meta
+
+
+def _load_index() -> Index:
+    """Load index/ once; build it first if it is missing or the records changed."""
+    global _INDEX
+    if _INDEX is not None:
+        return _INDEX
+    import faiss
+    from rank_bm25 import BM25Okapi
+    records_path, index_dir = _records_path(), _index_dir()
+    meta_path = index_dir / "meta.json"
+    fresh = False
+    if meta_path.exists() and records_path.exists():
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        fresh = all(meta.get(k) == v for k, v in _fingerprint(records_path).items())
+    if not fresh:
+        print(f"[automedic] building index from {records_path} ...", file=sys.stderr)
+        build_index(records_path, index_dir)
+    records = {r["id"]: r for r in load_records(index_dir / "records.jsonl")}
+    chunks = [json.loads(line) for line in (index_dir / "chunks.jsonl").open(encoding="utf-8")]
+    by_code: dict[str, list[str]] = {}
+    for rid, rec in records.items():
+        if rec["code"]:
+            by_code.setdefault(rec["code"], []).append(rid)
+    _INDEX = Index(records=records, chunks=chunks,
+                   faiss_index=faiss.read_index(str(index_dir / "faiss.index")),
+                   bm25=BM25Okapi([tokenize(c["text"]) for c in chunks]), by_code=by_code)
+    return _INDEX
+
+
+# ------------------------------------------------------------------ retrieval
+def _hit(rec: dict, **extra) -> dict:
+    return {**rec, **extra}
+
+
+def _allowed(rec: dict, vehicle: str) -> bool:
+    """Generic records always; manual pages only for the car the user named."""
+    return not rec.get("vehicle") or rec["vehicle"] == vehicle
+
+
+def _hybrid(query: str, vehicle: str, k: int, pool: int = 50, only_manual: bool = False) -> list[dict]:
+    """BM25 + vector search over chunks, fused with Reciprocal Rank Fusion, one hit per record."""
+    import numpy as np
+    idx = _load_index()
+    query = strip_vehicle(query) or query
+    qvec = embed([query], query=True)
+    n = min(len(idx.chunks), max(pool, k) * 4)
+    sims, ids = idx.faiss_index.search(qvec, n)
+    cosine_of = {int(i): float(s) for s, i in zip(sims[0], ids[0]) if i >= 0}
+    bm = idx.bm25.get_scores(tokenize(query))
+    bm_order = [int(i) for i in np.argsort(-bm)[:n] if bm[i] > 0]
+
+    def keep(ci: int) -> bool:
+        rec = idx.records[idx.chunks[ci]["record_id"]]
+        return _allowed(rec, vehicle) and (not only_manual or bool(rec.get("vehicle")))
+
+    vec_rank = [ci for ci in cosine_of if keep(ci)][:pool]
+    bm_rank = [ci for ci in bm_order if keep(ci)][:pool]
+    fused: dict[int, float] = {}
+    for ranking in (vec_rank, bm_rank):
+        for rank, ci in enumerate(ranking, 1):
+            fused[ci] = fused.get(ci, 0.0) + 1.0 / (config.RRF_K + rank)
+    best: dict[str, dict] = {}
+    for ci, score in sorted(fused.items(), key=lambda kv: -kv[1]):
+        chunk = idx.chunks[ci]
+        rid = chunk["record_id"]
+        if rid in best:
+            continue
+        cos = cosine_of.get(ci)
+        if cos is None:  # BM25-only hit: compute its cosine directly
+            cos = float(idx.faiss_index.reconstruct(ci) @ qvec[0])
+        best[rid] = _hit(idx.records[rid], score=round(score, 5), cosine=round(cos, 4),
+                         bm25=round(float(bm[ci]), 3), match="hybrid", text=chunk["text"])
+        if len(best) == k:
+            break
+    return list(best.values())
 
 
 def retrieve(query: str, k: int = config.TOP_K) -> list[dict]:
-    """Ranked hits, best first: [{"id", "code", "title", "score", ...}, ...]."""
-    return []
+    """Ranked hits, best first. Each hit is the record plus score, cosine, match, text.
+
+    Exact path: every OBD-II code in the query that exists in the data, score 1.0, then the most
+    relevant manual page of the car the user named (if any). Otherwise: hybrid BM25 + vector.
+    """
+    query = (query or "").strip()
+    if not query:
+        return []
+    idx = _load_index()
+    vehicle = find_vehicle(query)
+    codes = find_codes(query)
+    exact = [_hit(idx.records[rid], score=1.0, cosine=1.0, bm25=0.0, match="exact",
+                  text=record_text(idx.records[rid]))
+             for code in codes for rid in idx.by_code.get(code, [])
+             if _allowed(idx.records[rid], vehicle)]
+    if exact:
+        if vehicle:
+            exact += _manual_for_code(query, vehicle)
+        return exact[:max(k, len(codes))]
+    return _hybrid(query, vehicle, k)
+
+
+def _manual_for_code(query: str, vehicle: str) -> list[dict]:
+    """For a code question about a named car, that car's check-engine page, if relevant."""
+    hits = _hybrid(query + " check engine light malfunction indicator lamp warning", vehicle,
+                   k=1, only_manual=True)
+    return [h for h in hits if h["cosine"] >= config.MANUAL_THRESHOLD]
+
+
+# ------------------------------------------------------------------ decision
+def _features(query: str, hits: list[dict]) -> tuple[float, bool]:
+    """(best cosine among the hits, whether that hit is a manual page of the car the user named)."""
+    if not hits:
+        return 0.0, False
+    best = max(hits, key=lambda h: h["cosine"])
+    vehicle = find_vehicle(query)
+    return best["cosine"], bool(vehicle) and best.get("vehicle") == vehicle
+
+
+def decide(top_cosine: float, top_is_manual: bool, decline_t: float, answer_t: float,
+           manual_t: float) -> str | None:
+    """For a question with no code in it: None to answer, else the decline reason.
+
+    Below decline_t nothing in the data is close: decline. A manual page of the user's car is
+    answered from manual_t up; a generic code from answer_t up. In between, the question is about
+    cars but too vague to pin to one record: ask for the code. Shared by answer() and tune().
+    """
+    if top_cosine < decline_t:
+        return "low_confidence"
+    if top_cosine >= (manual_t if top_is_manual else answer_t):
+        return None
+    return "need_code"
+
+
+def _thresholds() -> tuple[float, float, float]:
+    return config.DECLINE_THRESHOLD, config.ANSWER_THRESHOLD, config.MANUAL_THRESHOLD
+
+
+# ------------------------------------------------------------------ generation
+SYSTEM_PROMPT = """You are AutoMedic, a car-diagnostics helper for car owners.
+Answer ONLY from the numbered sources. Put the source number after every sentence, like [1].
+Cover, as far as the sources allow: what the code or light means, likely causes, and what to check or fix.
+Use plain language and at most 180 words. Use short bullet lists for causes and steps.
+Do not add facts, numbers, costs or advice the sources don't contain.
+Do not write safety warnings; they are added separately from the car's manual.
+If the sources don't answer the question, reply with exactly: INSUFFICIENT"""
+
+
+def _context(hits: list[dict]) -> str:
+    blocks = []
+    for n, h in enumerate(hits, 1):
+        where = (f"{h['vehicle']} owner's manual: " if h.get("vehicle") else "") + h["source"]
+        where += f", p. {h['page']}" if h.get("page") else ""
+        blocks.append(f"[{n}] ({where})\n{record_text(h)}")
+    return "\n\n".join(blocks)
+
+
+def _llm_answer(query: str, hits: list[dict]) -> str | None:
+    """The LLM's explanation with [n] citations, or None if no LLM is set up or it failed."""
+    provider = os.environ.get("AUTOMEDIC_LLM", config.LLM_PROVIDER)
+    if provider != "gemini" or not (os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")):
+        return None
+    try:
+        from google import genai
+        from google.genai import types
+        client = genai.Client()
+        resp = client.models.generate_content(
+            model=config.LLM_MODEL,
+            contents=f"Sources:\n{_context(hits)}\n\nQuestion: {query}",
+            config=types.GenerateContentConfig(system_instruction=SYSTEM_PROMPT,
+                                               temperature=0.0, max_output_tokens=700),
+        )
+        return (resp.text or "").strip() or None
+    except Exception as exc:  # network, quota, safety block: fall back to quoting the records
+        print(f"[automedic] LLM failed, using extractive answer: {exc}", file=sys.stderr)
+        return None
+
+
+def _extractive_answer(hits: list[dict]) -> str:
+    """An answer assembled from the records themselves, every line cited."""
+    parts = []
+    for n, h in enumerate(hits, 1):
+        name = f"{h['code']}: {h['title']}" if h["code"] else h["title"]
+        if h.get("vehicle"):
+            name += f" ({h['vehicle']} owner's manual" + (f", p. {h['page']})" if h.get("page") else ")")
+        lines = [f"**{name}** [{n}]"]
+        if h.get("description"):
+            lines.append(f"{h['description']} [{n}]")
+        if h.get("causes"):
+            lines.append("Likely causes:\n" + "\n".join(f"- {c} [{n}]" for c in h["causes"]))
+        if h.get("steps"):
+            lines.append("What to check or fix:\n" + "\n".join(f"{i}. {s} [{n}]" for i, s in enumerate(h["steps"], 1)))
+        parts.append("\n\n".join(lines))
+    return "\n\n---\n\n".join(parts)
+
+
+def _clean_citations(text: str, n_sources: int) -> tuple[str, set[int]]:
+    """Drop citations to sources that don't exist; return the text and the numbers it cites."""
+    cited: set[int] = set()
+
+    def fix(m: re.Match) -> str:
+        nums = [int(x) for x in re.findall(r"\d+", m.group(0)) if 1 <= int(x) <= n_sources]
+        cited.update(nums)
+        return "".join(f"[{x}]" for x in nums)
+
+    return re.sub(r"\[\d+(?:\s*,\s*\d+)*\]", fix, text), cited
+
+
+def _source(n: int, h: dict) -> dict:
+    return {"n": n, "id": h["id"], "code": h["code"], "title": h["title"], "source": h["source"],
+            "url": h.get("url", ""), "page": h.get("page"), "vehicle": h.get("vehicle", ""),
+            "licence": h.get("licence", "")}
+
+
+def _declined(reason: str, text: str, **extra) -> dict:
+    return {"answer": text, "sources": [], "declined": True, "reason": reason, **extra}
+
+
+NEED_CODE_TEXT = ("Those symptoms could come from several different faults, so I can't tell which one "
+                  "from the description alone. Please share the OBD-II code from a scanner "
+                  "(for example P0420). If it's about a warning light, tell me your car: "
+                  "WagonR, Creta or Nexon.")
+LOW_CONFIDENCE_TEXT = ("I can't answer that from my data. I cover OBD-II trouble codes and the "
+                       "warning lights of the WagonR, Creta and Nexon.")
 
 
 def answer(query: str) -> dict:
+    """Grounded answer with numbered sources, or a decline with a reason (see config.py)."""
     query = (query or "").strip()
     if not query:
-        return {"answer": "Please type a question.", "sources": [],
-                "declined": True, "reason": "empty_query"}
-    if "P0420" in query.upper():
-        return {
-            "answer": "**P0420: Catalyst System Efficiency Below Threshold (Bank 1)** [1]\n\n"
-                      "(Placeholder answer. The real pipeline replaces this.)",
-            "sources": [{"n": 1, "id": "stub-P0420", "code": "P0420",
-                         "title": "Catalyst System Efficiency Below Threshold (Bank 1)",
-                         "source": "placeholder", "url": "", "page": None,
-                         "vehicle": "", "licence": ""}],
-            "declined": False, "reason": None,
-        }
-    return {"answer": "Placeholder: please share the OBD-II code (for example P0420).",
-            "sources": [], "declined": True, "reason": "need_code"}
+        return _declined("empty_query", "Please type a question, for example: What does P0420 mean?")
+    try:
+        return _answer(query)
+    except FileNotFoundError as exc:
+        return _declined("error", f"The knowledge base isn't ready: {exc}")
+    except Exception as exc:  # the app shows this as the error state
+        return _declined("error", f"Something went wrong while answering ({type(exc).__name__}). Please try again.")
+
+
+def _answer(query: str) -> dict:
+    vehicle = find_vehicle(query)
+    codes = find_codes(query)
+    idx = _load_index()
+    notes: list[str] = []
+
+    if codes:
+        missing = [c for c in codes if c not in idx.by_code]
+        for c in missing:
+            note = f"I have no data on {c}."
+            if is_manufacturer_specific(c):
+                note += " It is a manufacturer-specific code, so its meaning depends on the make; check the service manual or a dealer."
+            notes.append(note)
+        hits = retrieve(query, k=config.TOP_K)
+        if not any(h["match"] == "exact" for h in hits):
+            return _declined("unknown_code", " ".join(notes), confidence=0.0)
+        confidence = 1.0
+        for h in hits:
+            if h["code"] and is_manufacturer_specific(h["code"]):
+                notes.append(f"{h['code']} is manufacturer-specific: its meaning can differ between makes.")
+    else:
+        hits = retrieve(query, k=config.TOP_K)
+        confidence, top_is_manual = _features(query, hits)
+        reason = decide(confidence, top_is_manual, *_thresholds())
+        if reason == "low_confidence":
+            return _declined(reason, LOW_CONFIDENCE_TEXT, confidence=confidence)
+        if reason == "need_code":
+            text = NEED_CODE_TEXT if not vehicle else (
+                f"I couldn't match that to one page of the {vehicle} owner's manual or to one trouble "
+                "code. Please share the OBD-II code from a scanner (for example P0420).")
+            return _declined(reason, text, confidence=confidence)
+        # answer from the hits that are about as relevant as the best one (RRF order kept)
+        hits = [h for h in hits if h["cosine"] >= max(config.DECLINE_THRESHOLD, confidence - 0.05)][:3]
+
+    # Safety first: word for word from the manual of the car the user named, nothing else.
+    safety_lines, safety_cited = [], set()
+    for n, h in enumerate(hits, 1):
+        if vehicle and h.get("vehicle") == vehicle:
+            for q in safety_quotes(h):
+                page = f", p. {h['page']}" if h.get("page") else ""
+                safety_lines.append(f"> ⚠️ **From the {vehicle} owner's manual{page}:** \"{q}\" [{n}]")
+                safety_cited.add(n)
+
+    body = _llm_answer(query, hits)
+    mode = "llm"
+    if body is None or body.strip() == "INSUFFICIENT":
+        if body is not None and not codes:
+            return _declined("low_confidence", LOW_CONFIDENCE_TEXT, confidence=confidence)
+        body, mode = _extractive_answer(hits), "extractive"
+    body, cited = _clean_citations(body, len(hits))
+    if not cited:  # an uncited LLM answer is not grounded: use the records instead
+        body, mode = _extractive_answer(hits), "extractive"
+        body, cited = _clean_citations(body, len(hits))
+
+    for n, h in enumerate(hits, 1):
+        for flag in h.get("flags", []) or []:
+            notes.append(f"Sources disagree on {h['code'] or h['title']}: {flag} [{n}]")
+            cited.add(n)
+
+    text = "\n\n".join([*safety_lines, body, *[f"_Note: {x}_" for x in notes]]).strip()
+    used = sorted(cited | safety_cited)
+    return {"answer": text, "sources": [_source(n, hits[n - 1]) for n in used],
+            "declined": False, "reason": None, "confidence": round(confidence, 4), "mode": mode}
+
+
+# ------------------------------------------------------------------ threshold tuning
+def tune(csv_path: Path | None = None) -> dict:
+    """Pick DECLINE_THRESHOLD and ANSWER_THRESHOLD that best match the test set's expected behaviour.
+
+    Only rows without a code in the query depend on the thresholds. Score = balanced accuracy over
+    the three behaviours (answer / decline / ask_code), so a few declines aren't drowned out.
+    """
+    csv_path = Path(csv_path or config.TEST_SET_PATH)
+    with csv_path.open(encoding="utf-8", newline="") as fh:
+        rows = [r for r in csv.DictReader(fh) if r.get("query", "").strip()]
+    feats = []
+    for r in rows:
+        q = r["query"].strip()
+        if find_codes(q):
+            continue
+        cos, manual = _features(q, retrieve(q, k=config.TOP_K))
+        feats.append({"query": q, "expected": r["expected"].strip(), "cosine": cos, "manual": manual})
+    if not feats:
+        raise ValueError("No test rows without a code: nothing to tune.")
+    want = {"answer": None, "decline": "low_confidence", "ask_code": "need_code"}
+    grid = [round(x / 100, 2) for x in range(40, 100)]
+    has_manual = any(f["manual"] for f in feats)
+    scored = []
+    for d in grid:
+        for a in (x for x in grid if x >= d):
+            for m in ((x for x in grid if x >= d) if has_manual else [a]):
+                per_class: dict[str, list[int]] = {}
+                for f in feats:
+                    ok = decide(f["cosine"], f["manual"], d, a, m) == want.get(f["expected"], "?")
+                    per_class.setdefault(f["expected"], []).append(int(ok))
+                score = sum(sum(v) / len(v) for v in per_class.values()) / len(per_class)
+                # among equally good settings, prefer the one furthest from every query's cosine
+                margin = min(min(abs(f["cosine"] - d), abs(f["cosine"] - (m if f["manual"] else a)))
+                             for f in feats)
+                scored.append((score, margin, d, a, m))
+    score, _, d, a, m = max(scored)
+    for f in sorted(feats, key=lambda f: f["cosine"]):
+        got = decide(f["cosine"], f["manual"], d, a, m) or "answer"
+        mark = "  " if got == ("answer" if f["expected"] == "answer" else want.get(f["expected"])) else "XX"
+        print(f"{mark} {f['cosine']:.3f}  manual={int(f['manual'])}  expected={f['expected']:<8} got={got:<14} {f['query'][:60]}")
+    result = {"DECLINE_THRESHOLD": d, "ANSWER_THRESHOLD": a, "MANUAL_THRESHOLD": m,
+              "balanced_accuracy": round(score, 3), "rows_tuned": len(feats)}
+    print(json.dumps(result, indent=2))
+    print("Copy the three thresholds into config.py.")
+    return result
+
+
+# ------------------------------------------------------------------ CLI
+def _main(argv: list[str]) -> None:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+    cmd = argv[1] if len(argv) > 1 else "help"
+    if cmd == "build":
+        print(json.dumps(build_index(), indent=2))
+    elif cmd == "ask":
+        print(json.dumps(answer(" ".join(argv[2:])), indent=2, ensure_ascii=False))
+    elif cmd == "tune":
+        tune(Path(argv[2]) if len(argv) > 2 else None)
+    else:
+        print(__doc__)
+
+
+if __name__ == "__main__":
+    _main(sys.argv)

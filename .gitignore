@@ -12,6 +12,7 @@ index/
 # --- python / tools ----------------------------------------------------
 .venv/
 venv/
+.cache/
 __pycache__/
 *.pyc
 .pytest_cache/

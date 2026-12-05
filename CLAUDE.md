@@ -69,3 +69,6 @@ pip install -r requirements.txt
 pytest tests/test_contract.py
 streamlit run app.py
 ```
+The pipeline uses Gemini if `GEMINI_API_KEY` is set in the environment (never commit a key).
+Without one, or with `AUTOMEDIC_LLM=extractive`, it answers from the records alone, which is
+enough to build the app and run the evaluation.
