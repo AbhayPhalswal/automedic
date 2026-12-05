@@ -54,7 +54,8 @@ differ: a Gemini answer has to contain the reference facts in its own words.
 ### q24 "I can smell fuel near my car": declined instead of asking questions
 - The best match scored 0.57, just under the 0.58 decline threshold. Nothing in the data talks
   about smells, so the question looks off-topic.
-- It should get follow-up questions; the evaporative-leak codes (P0442, P0455) are close.
+- It should get follow-up questions. Its nearest matches are fuel-system codes (P0178, P0170,
+  P0179), all just under the threshold (0.56 to 0.57).
 - **Fix:** a short list of car-symptom words (smell, noise, vibration, smoke, leak) that move a
   borderline question from "decline" to "ask".
 
