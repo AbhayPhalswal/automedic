@@ -148,9 +148,42 @@ def test_manufacturer_specific_unknown_code_explained():
     assert out["reason"] == "unknown_code" and "manufacturer-specific" in out["answer"]
 
 
-def test_symptoms_ask_for_code():
+def test_symptoms_ask_follow_up_questions():
     out = pipeline.answer("my engine takes forever to warm up")
-    assert out["declined"] and out["reason"] == "need_code" and "OBD-II code" in out["answer"]
+    assert out["declined"] and out["reason"] == "need_code"
+    assert "?" in out["answer"] and "OBD-II" in out["answer"]
+    assert "WagonR, Creta or Nexon" in out["answer"]  # no car named yet, so it asks
+
+
+def test_greetings_get_a_friendly_reply_not_a_decline():
+    for q in ["hi", "Hello!", "good morning", "thanks", "thank you so much"]:
+        out = pipeline.answer(q)
+        assert not out["declined"] and out["sources"] == [] and out["mode"] == "chat", q
+    assert pipeline.answer("thanks")["answer"] == pipeline.THANKS_TEXT
+    out = pipeline.answer("hi, what does P0420 mean?")  # a real question is never taken for a greeting
+    assert out.get("mode") != "chat" and out["sources"]
+
+
+def _asked(user_text):
+    return [{"role": "user", "content": user_text},
+            {"role": "assistant", "content": "Which car is it?", "reason": "need_code"}]
+
+
+def test_follow_up_query_only_after_questions():
+    fq = pipeline._follow_up_query
+    assert fq("wagonr", None) == "wagonr"
+    answered = [{"role": "user", "content": "P0420"}, {"role": "assistant", "content": "...", "reason": None}]
+    assert fq("wagonr", answered) == "wagonr"
+    assert fq("wagonr", _asked("check engine light is on")) == "check engine light is on wagonr"
+    assert fq("P0300", _asked("my wagonr shakes")) == "P0300 (WagonR)"
+    assert fq("the oil light on my creta", _asked("my car shakes")) == "the oil light on my creta"
+
+
+def test_off_topic_reply_to_a_question_still_declined():
+    hist = _asked("my engine takes forever to warm up")
+    assert pipeline._follow_up_query("What's the capital of France?", hist) == "What's the capital of France?"
+    out = pipeline.answer("What's the capital of France?", history=hist)
+    assert out["declined"] and out["reason"] == "low_confidence"
 
 
 def test_off_topic_declined():
@@ -177,3 +210,9 @@ def test_empty_query():
 def test_tune_recovers_fixture_thresholds():
     result = pipeline.tune(DEV_SET)
     assert result["balanced_accuracy"] == 1.0
+
+
+def test_mentions_light_ignores_no_lights():
+    assert pipeline.mentions_light("the oil light is on")
+    assert not pipeline.mentions_light("no lights on the dashboard")
+    assert not pipeline.mentions_light("my car shakes, no warning lights")

@@ -53,6 +53,21 @@ TOKEN_RE = re.compile(r"[a-z0-9]+")
 # The malfunction indicator lamp (check engine light) comes on for every powertrain code.
 MIL_RE = re.compile(r"malfunction\s+indicat|check\s+engine|\bMIL\b", re.IGNORECASE)
 LIGHT_RE = re.compile(r"\b(lights?|lamps?|indicators?|tell-?tales?|warning|symbols?|icons?|CEL|MIL)\b", re.IGNORECASE)
+# The whole message is a greeting or a thank-you (so a real question is never caught by it).
+GREETING_RE = re.compile(r"^\s*(hi+|hello|hey|hiya|namaste|good\s+(morning|afternoon|evening)|"
+                         r"(many\s+)?thanks?|thank\s+you|thx|ty)(\s+(there|automedic|a\s+lot|so\s+much))?"
+                         r"\s*[!.?]*\s*$", re.IGNORECASE)
+THANKS_RE = re.compile(r"\b(thanks?|thank|thx|ty)\b", re.IGNORECASE)
+# "no lights on the dashboard": talks about lights, but says none is on.
+NO_LIGHT_RE = re.compile(r"\b(no|not\s+any|without\s+any|none\s+of\s+the)\s+(warning\s+)?"
+                         r"(lights?|lamps?|indicators?|symbols?)\b"
+                         r"(\s+(is\s+|are\s+)?(on|in|at)(\s+the)?\s+(dash(board)?|cluster|instrument\s+\w+))?",
+                         re.IGNORECASE)
+
+
+def mentions_light(text: str) -> bool:
+    """The text is about a warning light that is on (not "no lights on the dashboard")."""
+    return bool(LIGHT_RE.search(NO_LIGHT_RE.sub(" ", text or "")))
 # What owners call a light -> the words the manuals use. Only used when a car is named, since
 # without one only code records are searched and these words would pull in the wrong codes.
 QUERY_SYNONYMS = [
@@ -402,7 +417,7 @@ def retrieve(query: str, k: int = config.TOP_K) -> list[dict]:
             exact += _manual_for_code(query, vehicle)
         return exact[:max(k, len(codes))]
     # a light on a named car is in that car's manual, not in the code list
-    return _hybrid(query, vehicle, k, only_manual=bool(vehicle and LIGHT_RE.search(query)))
+    return _hybrid(query, vehicle, k, only_manual=bool(vehicle and mentions_light(query)))
 
 
 def _manual_for_code(query: str, vehicle: str) -> list[dict]:
@@ -455,7 +470,7 @@ def _assess(query: str, hits: list[dict]) -> tuple[list[dict], float, bool, str 
     For a light on a named car, only pages that name that light count; if none does, the light
     isn't in the pages we have, so ask for the code rather than answer from a neighbouring page.
     """
-    if find_vehicle(query) and not find_codes(query) and LIGHT_RE.search(query):
+    if find_vehicle(query) and not find_codes(query) and mentions_light(query):
         hits = [h for h in hits if _names_light(query, h)]
         if not hits:
             return [], 0.0, False, "need_code"
@@ -493,11 +508,12 @@ def _thresholds() -> tuple[float, float, float]:
 
 # ------------------------------------------------------------------ generation
 SYSTEM_PROMPT = """You are AutoMedic, a car-diagnostics helper for car owners.
+Write the way a calm, friendly mechanic talks to the owner: plain words, short sentences, no jargon the sources don't use.
 Answer ONLY from the numbered sources. Put the source number after every sentence, like [1].
 Cover, as far as the sources allow: what the code or light means, likely causes, and what to check or fix.
 Use plain language and at most 180 words. Use short bullet lists for causes and steps.
 Do not add facts, numbers, costs or advice the sources don't contain.
-If the sources give no causes or fixes for a code, say in one sentence that they only give its meaning. Never supply causes or fixes from general knowledge.
+If the sources give no causes or fixes for a code, say so in one short sentence in your own voice, like "My sources only cover what it means, not its causes or fixes." Never supply causes or fixes from general knowledge.
 Don't explain what a code's technical terms mean or imply beyond the sources' own words.
 Do not write safety warnings; they are added separately from the car's manual.
 If the sources don't answer the question, reply with exactly: INSUFFICIENT"""
@@ -599,28 +615,140 @@ def _declined(reason: str, text: str, **extra) -> dict:
     return {"answer": text, "sources": [], "declined": True, "reason": reason, **extra}
 
 
-NEED_CODE_TEXT = ("Those symptoms could come from several different faults, so I can't tell which one "
-                  "from the description alone. Please share the OBD-II code from a scanner "
-                  "(for example P0420). If it's about a warning light, tell me your car: "
-                  "WagonR, Creta or Nexon.")
-LOW_CONFIDENCE_TEXT = ("I can't answer that from my data. I cover OBD-II trouble codes and the "
-                       "warning lights of the WagonR, Creta and Nexon.")
+LOW_CONFIDENCE_TEXT = ("Sorry, I can only help with car trouble: OBD-II trouble codes and the warning "
+                       "lights of the WagonR, Creta and Nexon. Tell me what your car is doing, which "
+                       "light is on, or the code your scanner shows.")
+GREETING_TEXT = ("Hi! I'm AutoMedic. Tell me what your car is doing, which warning light is on, or the "
+                 "code your scanner shows (like P0420). I know the warning lights of the WagonR, Creta "
+                 "and Nexon.")
+THANKS_TEXT = "You're welcome! If another light or code comes up, just ask."
+
+DIAGNOSE_PROMPT = """You are AutoMedic, a friendly car helper chatting with a car owner.
+What they have described so far could come from several different faults, so you can't answer yet.
+Reply like a calm, friendly mechanic: one short sentence that shows you understood, then at most three short questions, as a bullet list, that would narrow it down.
+Useful questions: which car it is (AutoMedic knows the Maruti Suzuki WagonR, Hyundai Creta and Tata Nexon); whether a warning light is on and what it looks like (colour, steady or blinking); when it happens; and whether they can read the trouble code with an OBD-II scanner (for example P0420).
+Don't ask about anything they have already told you.
+Only ask. Never name possible causes, faulty parts or fixes, and never give advice or safety instructions.
+Talk only about their car. At most 80 words."""
 
 
-def answer(query: str) -> dict:
-    """Grounded answer with numbered sources, or a decline with a reason (see config.py)."""
+def answer(query: str, history: list[dict] | None = None) -> dict:
+    """Grounded answer with numbered sources, or a decline with a reason (see config.py).
+
+    history: optional earlier turns of the same chat, oldest first, each
+    {"role": "user" | "assistant", "content": str, "reason": str | None}. It is used only right
+    after AutoMedic asked follow-up questions (reason need_code): the user's reply is then read
+    together with what they said before (see _follow_up_query).
+    """
     query = (query or "").strip()
     if not query:
         return _declined("empty_query", "Please type a question, for example: What does P0420 mean?")
+    if GREETING_RE.match(query):
+        return {"answer": THANKS_TEXT if THANKS_RE.search(query) else GREETING_TEXT, "sources": [],
+                "declined": False, "reason": None, "mode": "chat"}
     try:
-        return _answer(query)
+        return _answer(_follow_up_query(query, history), history=history, said=query)
     except FileNotFoundError as exc:
         return _declined("error", f"The knowledge base isn't ready: {exc}")
     except Exception as exc:  # the app shows this as the error state
         return _declined("error", f"Something went wrong while answering ({type(exc).__name__}). Please try again.")
 
 
-def _answer(query: str) -> dict:
+def _follow_up_query(query: str, history: list[dict] | None) -> str:
+    """The text to search on. Unchanged unless AutoMedic's last turn asked follow-up questions.
+
+    Then a reply with a code or a light in it is searched on its own words, plus the car named
+    earlier ("P0300" after "my wagonr shakes"); any other reply ("it's a wagonr", "only at idle")
+    is joined to the earlier description. A longer reply that is off-topic on its own ("best pizza
+    in Delhi") starts afresh, so it is still declined.
+    """
+    turns = [t for t in (history or []) if isinstance(t, dict)]
+    last_bot = next((t for t in reversed(turns) if t.get("role") == "assistant"), None)
+    if not last_bot or last_bot.get("reason") != "need_code":
+        return query
+    earlier: list[str] = []  # what the user said since AutoMedic last gave a real answer
+    for t in reversed(turns):
+        if t.get("role") == "assistant" and t.get("reason") != "need_code":
+            break
+        if t.get("role") == "user" and (t.get("content") or "").strip():
+            earlier.insert(0, t["content"].strip())
+    earlier = earlier[-3:]
+    if not earlier:
+        return query
+    if find_codes(query) or mentions_light(query):
+        car = find_vehicle(query) or next((v for t in reversed(earlier) if (v := find_vehicle(t))), "")
+        return query if find_vehicle(query) or not car else f"{query} ({car})"
+    if not find_vehicle(query) and len(query.split()) > 3:
+        _, cos, manual, forced = _assess(query, retrieve(query, k=config.TOP_K))
+        if (forced or decide(cos, manual, *_thresholds())) == "low_confidence":
+            return query
+    # "no lights on the dashboard" says what is NOT there: searching on it finds warning-light
+    # pages, so it is left out of the search (the follow-up questions still see it)
+    return " ".join([*earlier, NO_LIGHT_RE.sub(" ", query)])
+
+
+def _ask_questions(search: str, vehicle: str, light_missing: bool,
+                   history: list[dict] | None, said: str) -> tuple[str, str]:
+    """(follow-up questions that would narrow the problem down, mode). LLM if set up, else rules."""
+    text = _llm_questions(search, vehicle, light_missing, history, said)
+    if text:
+        return text, "llm"
+    if light_missing:
+        opener = (f"I don't have the page of the {vehicle} owner's manual that covers that light, so "
+                  "I can't tell what it means yet. A couple of questions:")
+        questions = ["What colour is the light, and is it steady or blinking?",
+                     "Is the check engine light on as well?"]
+    else:
+        opener = "That could come from a few different things. Let me ask a couple of questions to narrow it down:"
+        questions = []
+        if not vehicle:
+            questions.append("Which car is it: WagonR, Creta or Nexon?")
+        if mentions_light(search):
+            questions.append("Is the light steady or blinking, and what colour is it?")
+        elif not any(NO_LIGHT_RE.search(t) for t in [said, *(str(x.get("content") or "")
+                                                          for x in history or [] if x.get("role") == "user")]):
+            questions.append("Is any warning light on the dashboard? If so, what colour is it, "
+                             "and is it steady or blinking?")
+        if len(questions) < 2 and not re.search(r"\b(idl|start|accelerat|brak|driv|cold|hot|speed)",
+                                                search, re.IGNORECASE):
+            questions.append("When does it happen: when starting, at idle, while accelerating, or all the time?")
+    questions.append("If you can plug in an OBD-II scanner (any garage has one), what code does it show? "
+                     "For example P0420.")
+    return opener + "\n\n" + "\n".join(f"- {q}" for q in questions[:3]), "rules"
+
+
+def _llm_questions(search: str, vehicle: str, light_missing: bool,
+                   history: list[dict] | None, said: str) -> str | None:
+    provider = os.environ.get("AUTOMEDIC_LLM", config.LLM_PROVIDER)
+    if provider != "gemini" or not (os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")):
+        return None
+    lines = []
+    for t in (history or [])[-6:]:
+        who = "Owner" if t.get("role") == "user" else "AutoMedic"
+        lines.append(f"{who}: {' '.join(str(t.get('content') or '').split())[:400]}")
+    lines.append(f"Owner: {said}")
+    known = [f"Car: {vehicle}." if vehicle else "Car: not said yet."]
+    if light_missing:
+        known.append(f"AutoMedic doesn't have the page of the {vehicle} owner's manual for the light "
+                     "they asked about. Say so in a few words, then ask.")
+    try:
+        from google import genai
+        from google.genai import types
+        client = genai.Client()  # keep a reference: the client closes itself when collected
+        resp = client.models.generate_content(
+            model=config.LLM_MODEL,
+            contents="Conversation:\n" + "\n".join(lines) + "\n\n" + " ".join(known),
+            config=types.GenerateContentConfig(system_instruction=DIAGNOSE_PROMPT,
+                                               temperature=0.2, max_output_tokens=250),
+        )
+        text = (resp.text or "").strip()
+    except Exception as exc:  # network, quota, safety block: fall back to the rule-based questions
+        print(f"[automedic] LLM failed, using rule-based questions: {exc}", file=sys.stderr)
+        return None
+    return text if "?" in text and len(text.split()) <= 120 else None
+
+
+def _answer(query: str, history: list[dict] | None = None, said: str = "") -> dict:
     vehicle = find_vehicle(query)
     codes = find_codes(query)
     idx = _load_index()
@@ -649,11 +777,8 @@ def _answer(query: str) -> dict:
         if reason == "low_confidence":
             return _declined(reason, LOW_CONFIDENCE_TEXT, confidence=confidence)
         if reason == "need_code":
-            text = NEED_CODE_TEXT if not vehicle else (
-                f"I couldn't match that to a page of the {vehicle} owner's manual that I have, or to "
-                "one trouble code. Please share the OBD-II code from a scanner (for example P0420), "
-                "or check the warning-light section of your owner's manual.")
-            return _declined(reason, text, confidence=confidence)
+            text, mode = _ask_questions(query, vehicle, bool(forced and vehicle), history, said or query)
+            return _declined(reason, text, confidence=confidence, mode=mode)
         # answer from the hits about as relevant as the best one, best first: the decision was
         # made on that hit, so it must lead (and if it is a page of the user's manual, pages lead)
         hits = [h for h in hits if h["cosine"] >= max(config.DECLINE_THRESHOLD, confidence - 0.05)]

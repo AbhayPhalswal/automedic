@@ -36,6 +36,9 @@ VEHICLES = ["WagonR", "Creta", "Nexon"]
 
 # ----------------------------------------------------- answer contract
 # pipeline.answer(query) -> {"answer": str, "sources": list[dict], "declined": bool, "reason": str | None}
+# Optional: pipeline.answer(query, history=[{"role": "user" | "assistant", "content": str,
+# "reason": str | None}, ...]), the chat so far, oldest first. Same return shape. After a
+# need_code reply (follow-up questions), the next message is read together with the earlier ones.
 # Each source: {"n", "id", "code", "title", "source", "url", "page", "vehicle", "licence"}
 # "n" is the number used for [n] citations in the answer text.
 # Extra keys may appear (e.g. "confidence", "mode"); the four above are always there.

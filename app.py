@@ -9,8 +9,10 @@ shown as a glowing cyan readout; declines are an amber card, failures a red one.
 Base colours live in .streamlit/config.toml; the rest is the CSS below.
 
 States: empty (welcome card), spinner while answering, answered (readout,
-answer, numbered sources matching the [n] citations), declined (why, and what
-to try next) and error (a plain message; details tucked away).
+answer, numbered sources matching the [n] citations), follow-up questions when
+a description isn't enough (need_code, shown as a normal reply; the chat so far
+is passed to pipeline.answer() so the next message is read with it), declined
+(why, and what to try next) and error (a plain message; details tucked away).
 
 Run:  streamlit run app.py
 """
@@ -196,6 +198,12 @@ def render_result(result: dict, query: str, key: str) -> None:
     code = find_code(query)
     srcs = sorted_sources(result.get("sources"))
 
+    # Follow-up questions to narrow the problem down: a normal reply, not a decline card.
+    if result.get("reason") == "need_code" and (result.get("answer") or "").strip():
+        with st.container(key=f"bot_{key}"):
+            st.markdown(result["answer"])
+        return
+
     if not result["declined"]:
         with st.container(key=f"bot_{key}"):
             match = next((s for s in srcs if code and s.get("code") == code), None)
@@ -281,15 +289,15 @@ def main() -> None:
     st.markdown('<div class="am-top"><span class="am-dot"></span><h1 class="am-name">AutoMedic</h1>'
                 '<span class="am-tag">Car trouble codes, explained</span></div>', unsafe_allow_html=True)
 
-    typed = st.chat_input("Ask about a code or a warning light")
+    typed = st.chat_input("Describe the problem, a warning light or a code")
     pending = typed or pending
 
     # Empty state: an empty readout, then example questions as chips.
     if not st.session_state.messages and not pending:
         with st.container(key="welcome"):
             st.markdown(readout_html("Trouble code", empty=True), unsafe_allow_html=True)
-            st.markdown("Type the code from your scanner, or describe a warning light and name "
-                        f"your car ({CARS_TEXT}).")
+            st.markdown("Tell me what your car is doing, which warning light is on, or the code "
+                        f"from your scanner. I know the warning lights of the {CARS_TEXT}.")
         cols = st.columns(2)
         for i, ex in enumerate(EXAMPLES):
             if cols[i % 2].button(ex, key=f"ex{i}", use_container_width=True):
@@ -307,8 +315,13 @@ def main() -> None:
         with st.chat_message("user"):
             user_bubble(pending)
         with st.chat_message("assistant"):
+            # The chat so far, so a reply to AutoMedic's follow-up questions is read with it.
+            history = [{"role": "user", "content": m["content"]} if m["role"] == "user" else
+                       {"role": "assistant", "content": m["result"].get("answer", ""),
+                        "reason": m["result"].get("reason")}
+                       for m in st.session_state.messages]
             with st.spinner("Looking that up…"):
-                result = safe_answer(lambda q: load_pipeline().answer(q), pending)
+                result = safe_answer(lambda q: load_pipeline().answer(q, history=history), pending)
             render_result(result, pending, key=str(n + 1))
         st.session_state.messages += [{"role": "user", "content": pending},
                                       {"role": "assistant", "result": result, "query": pending}]
