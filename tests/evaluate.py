@@ -51,7 +51,7 @@ CITE_RE = re.compile(r"\[(\d+(?:\s*[,;]\s*\d+)*)\]")
 CODE_RE = re.compile(r"\b[PBCU][0-3][0-9A-F]{3}\b")
 SENT_SPLIT = re.compile(r"(?<=[.!?])\s+(?!\[)")
 # The pipeline's own fixed sentences: not claims from the sources, so not scored.
-FIXED = ("my sources give only the meaning", "my code list has", "note:", "sources disagree")
+FIXED = ("my sources give only the meaning", "my sources only cover", "my code list has", "note:", "sources disagree")
 STOP = set("""a an and are as at be been but by can could do does for from had has have if in into
 is it its may might more most must no not of on or our please should so such than that the their
 them then there these they this those to too was were what when which while who will with would

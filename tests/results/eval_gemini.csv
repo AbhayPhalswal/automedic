@@ -1,0 +1,116 @@
+id,query,expected,expected_reason,got,reason,mode,rank,confidence,seconds,refusal_ok,ref_recall,cited_relevant,correct,reason_ok,groundedness,unsupported,extra_codes,safety_lines,safety_verbatim,safety_expected,safety_first,answer
+q01,What does P0335 mean?,answer,,answer,,llm,1,1.0,1.89,True,1.0,True,True,,1.0,,,0,0,False,False,"This code means there is a malfunction in the crankshaft position sensor A circuit [1]. It is a generic code related to the ignition system or a misfire [1]. My sources only cover what it means, not its causes or fixes."
+q02,P0442,answer,,answer,,llm,1,1.0,1.4,True,0.86,True,True,,1.0,,,0,0,False,False,"This code means your car's computer has found a small leak in the evaporative emission control system [1]. This system is part of your car's auxiliary emissions controls [1].
+
+My sources only cover what it means, not its causes or fixes."
+q03,explain code P0700,answer,,answer,,llm,1,1.0,0.96,True,1.0,True,True,,1.0,,,0,0,False,False,"This code means there is a malfunction in your transmission control system [1]. It is a generic powertrain code for your transmission [1].
+
+My sources only cover what it means, not its causes or fixes."
+q04,p 0420,answer,,answer,,llm,1,1.0,4.56,True,1.0,True,True,,1.0,,,0,0,False,False,"The P0420 code means your car's catalyst system efficiency is below the required threshold for bank 1 [1]. This code relates to your vehicle's auxiliary emissions controls [1]. 
+
+My sources only cover what it means, not its causes or fixes."
+q05,p0172 what does it mean,answer,,answer,,llm,1,1.0,1.74,True,1.0,True,True,,1.0,,,0,0,False,False,"The P0172 code means your engine's fuel system is running too rich on Bank 1 [1]. This is a generic code related to fuel and air metering [1]. My sources only cover what it means, not its causes or fixes."
+q06,P-0505 code,answer,,answer,,llm,1,1.0,1.27,True,0.75,True,True,,0.0,The P0505 code means your car's idle control system is not working correctly [1]. | This system helps manage your engine's speed when you are not pressing the gas pedal [1].,,0,0,False,False,"The P0505 code means your car's idle control system is not working correctly [1]. This system helps manage your engine's speed when you are not pressing the gas pedal [1].
+
+My sources only cover what it means, not its causes or fixes."
+q07,how do I fix P0401,answer,,answer,,llm,1,1.0,1.41,True,0.8,True,True,,1.0,,,0,0,False,False,"The P0401 code means your car has detected that the flow of the Exhaust Gas Recirculation system is not enough [1]. My sources only cover what it means, not its causes or fixes."
+q08,what causes P0130,answer,,answer,,llm,1,1.0,1.06,True,1.0,True,True,,0.5,This code relates to your car's fuel and air metering system [1].,,0,0,False,False,"The P0130 code means there is a malfunction in the oxygen sensor circuit for Bank 1, Sensor 1 [1]. This code relates to your car's fuel and air metering system [1]. My sources only cover what it means, not its causes or fixes."
+q09,P0301 on my Creta,answer,,answer,,llm,1,1.0,1.37,True,1.0,True,True,,0.83,"If your Malfunction Indicator Lamp (MIL) is on, you should be aware of the following:",,1,1,True,True,"> ⚠️ **From the Creta owner's manual, p. 107:** ""If the Malfunction Indicator Lamp (MIL) illuminates, potential catalytic converter damage is possible which could result in loss of engine power. In this case, we recommend that you have the vehicle inspected by a HYUNDAI authorised repairer as soon as possible."" [2]
+
+The P0301 code means your car has detected a misfire in cylinder 1 [1]. This is related to your ignition system [1].
+
+If your Malfunction Indicator Lamp (MIL) is on, you should be aware of the following:
+
+* Driving with the light on may damage your emission control system [3].
+* This can affect how your car drives and your fuel economy [3].
+* If your engine power is limited, it may be due to a lack of engine oil [3].
+
+My sources only cover what it means, not its causes or fixes."
+q10,nexon showing P0455,answer,,answer,,llm,1,1.0,1.62,True,1.0,True,True,,0.75,This system helps manage your vehicle's emissions [1].,,0,0,False,False,"The P0455 code means your car has detected a gross leak in the Evaporative Emission Control System [1]. This system helps manage your vehicle's emissions [1].
+
+My sources only cover what it means, not its causes or fixes. 
+
+If your Malfunction Indication Lamp or Check Engine Lamp stays on after starting the engine, it means there is a fault in the engine management system or a fault that may increase emission levels [2]. You should contact a TMPVL Authorized Service Centre for help with these issues [2]."
+q11,WagonR code P0500,answer,,answer,,llm,1,1.0,1.14,True,1.0,True,True,,1.0,,,1,1,True,True,"> ⚠️ **From the WagonR owner's manual, p. 78:** ""If this light blinks, stop your vehicle immediately in a safe place to avoid catalyst’s melting problem since there may be a misfire in the engine. • Do not drive or stop over such as withered grasses. • Drive slowly if required to move the vehicle."" [2]
+
+The P0500 code means there is a malfunction with your vehicle speed sensor [1]. This sensor is part of the vehicle speed controls and idle control system [1].
+
+My sources only cover what it means, not its causes or fixes."
+q12,engine temperature light blinking on my wagonr,answer,,answer,,llm,1,0.869,2.14,True,1.0,True,True,,1.0,,,0,0,False,False,"If your engine coolant temperature light is blinking while you drive, it means your engine is running hot [1]. You should avoid driving conditions that might cause the engine to overheat further [1]. 
+
+If the light stops blinking and stays on, your engine is overheating [1]. You should then follow the instructions found in the ""Engine trouble: Overheating"" section of your manual [1]. Please be aware that continuing to drive while the engine is overheating can cause severe damage to your engine [1]."
+q13,ENG A-STOP OFF light blinking wagonr,answer,,answer,,llm,1,0.7185,1.34,True,0.6,True,True,,1.0,,,0,0,False,False,"If the ENG A-STOP OFF light blinks while you are driving, there may be a problem with the ENG A-STOP system [1]. You should have the system inspected by an authorized Maruti Suzuki workshop [1]."
+q14,airbag warning light creta,answer,,ask_code,need_code,llm,4,0.0,1.63,False,0.0,False,False,,,,,,,,,"I understand you are seeing an airbag warning light on your Hyundai Creta, but I don't have the specific manual page for that indicator.
+
+* Is the light a steady glow or is it blinking?
+* When exactly did the light first appear?
+* Have you been able to check for any trouble codes using an OBD-II scanner?"
+q15,EPB warning light on my creta,answer,,answer,,llm,1,0.7931,1.96,True,1.0,True,True,,0.5,"If the light stays on, it means there is a malfunction with the EPB system [2]. | This happens when the ESC is not working properly, but it does not mean there is a problem with your EPB [1].",,0,0,False,False,"The Electronic Parking Brake (EPB) warning light turns on for about 3 seconds when you turn the ignition to the ON position [2]. If the light stays on, it means there is a malfunction with the EPB system [2]. 
+
+Sometimes, the EPB light may also turn on if the Electronic Stability Control (ESC) indicator light is on [1]. This happens when the ESC is not working properly, but it does not mean there is a problem with your EPB [1].
+
+My sources only cover what it means, not its causes or fixes."
+q16,engine oil pressure warning light creta,answer,,answer,,llm,2,0.8479,3.13,True,0.75,True,True,,0.9,This can happen if you do not have enough engine oil [2].,,0,0,False,False,"The engine oil pressure warning light means your engine oil pressure is low [1]. This can happen if you do not have enough engine oil [2].
+
+If this light comes on:
+* Drive carefully to a safe spot and stop the vehicle [1].
+* Turn the engine off [1].
+* Check your engine oil level [1].
+* Add oil if the level is low [1].
+
+If the light stays on after you add oil, or if you do not have oil, have your vehicle inspected by a Hyundai authorized repairer as soon as possible [1]. Driving while this light is on may cause engine failure [1]. 
+
+On some models, the system may limit engine power to protect the engine [2]. Once the oil pressure is restored, the light and the power limit will turn off after you restart the engine [2]."
+q17,LED headlight warning light creta,answer,,answer,,llm,1,0.7749,1.63,True,1.0,True,True,,1.0,,,0,0,False,False,"The LED headlight warning light turns on for about 3 seconds when you start the car and then turns off [1]. If the light stays on or blinks, it means there is a malfunction with your LED headlight [1][2]. 
+
+Driving with this light on or blinking can shorten the life of your LED headlight [2]. 
+
+*   If a bulb is burned out, replace it with a new one that has the same wattage rating [1].
+*   If the light stays on, have your vehicle inspected by a professional [1]."
+q18,icy road warning light came on in my creta,answer,,answer,,llm,1,0.8612,1.21,True,0.5,True,False,,0.5,"You should avoid speeding, accelerating quickly, braking suddenly, or making sharp turns [1].",,0,0,False,False,"If the icy road warning light comes on while you are driving, you should drive more carefully [1]. You should avoid speeding, accelerating quickly, braking suddenly, or making sharp turns [1]. My sources only cover what it means, not its causes or fixes."
+q19,MIL on my nexon,answer,,answer,,llm,1,0.8677,1.49,True,1.0,True,True,,1.0,,,0,0,False,False,"The Malfunction Indication Lamp (MIL) turns on when you switch the ignition to the 'ON' position [1]. It should turn off once the engine is started [1]. If the lamp stays on, it means there is an engine-related fault that could increase your vehicle's emission levels [1]. 
+
+My sources only cover what it means, not its causes or fixes. You should contact a TMPVL Authorized Service Centre for help with this issue [1]."
+q20,ESP light stays on in my nexon,answer,,answer,,llm,1,0.7094,3.5,True,1.0,True,True,,1.0,,,0,0,False,False,"If your Electronic Stability Program (ESP) light stays on, it means the system is at fault [1]. Please take your vehicle to the nearest TMPVL authorized service center at the earliest [1]."
+q21,speed limit warning light nexon,answer,,answer,,llm,2,0.6865,1.72,True,1.0,True,True,,1.0,,,0,0,False,False,"The speed limit warning indicator turns on when your vehicle speed goes over 80 kmph [1]. You will also hear an audio chime every two minutes [1]. If you slow down below 75 kmph, the light and the audio warning will turn off [1].
+
+If your speed goes over 120 kmph, the indicator will flash [1]. You will hear an audio warning beep every two seconds until your speed drops below 120 kmph [1]. Once you are below 115 kmph, the indicator stays on and the audio chime returns to every two minutes [1]."
+q22,DPF light on in my nexon,answer,,answer,,llm,1,0.7372,1.74,True,1.0,True,True,,0.8,This light does not mean your car is broken [1]. | The light will stay on while the process is happening [1].,,0,0,False,False,"If your DPF light is on, it means the system needs to clear out trapped pollutants through an automatic regeneration process [1]. This light does not mean your car is broken [1].
+
+To turn the light off, you need to drive the car to complete the process [1]. Follow these steps:
+* Keep the car running on the road [1].
+* Drive at a speed above 45 kmph [1].
+* Keep the engine speed above 1800 rpm [1].
+* Continue driving for about 20 minutes until the light turns off [1].
+
+The light will stay on while the process is happening [1]. If you do not follow these steps, the MIL lamp may also turn on [1]. If the MIL lamp comes on, please contact your nearest authorized service center to fix the DPF [1]."
+q23,car hesitates when I accelerate,ask_code,need_code,ask_code,need_code,llm,,0.6212,2.77,True,,,True,True,,,,,,,,"I understand that your car is hesitating when you press the accelerator. To help me narrow this down, could you please tell me a bit more?
+
+* Which car are you driving (Maruti Suzuki WagonR, Hyundai Creta, or Tata Nexon)?
+* Is there a warning light on your dashboard, and if so, what does it look like?
+* Do you have an OBD-II scanner to check for any specific trouble codes?"
+q24,I can smell fuel near my car,ask_code,need_code,decline,low_confidence,,,0.5667,0.0,True,,,False,False,,,,,,,,"Sorry, I can only help with car trouble: OBD-II trouble codes and the warning lights of the WagonR, Creta and Nexon. Tell me what your car is doing, which light is on, or the code your scanner shows."
+q25,engine stalls at traffic lights,ask_code,need_code,ask_code,need_code,llm,,0.6649,2.55,True,,,True,True,,,,,,,,"I understand that your engine is stalling whenever you come to a stop. To help me narrow this down, could you please tell me a bit more?
+
+* Which car are you driving (Maruti Suzuki WagonR, Hyundai Creta, or Tata Nexon)?
+* Are there any warning lights illuminated on your dashboard, and if so, what do they look like?
+* Do you have an OBD-II scanner to check for any specific trouble codes?"
+q26,my creta jerks when changing gears,ask_code,need_code,ask_code,need_code,llm,,0.6287,4.46,True,,,True,True,,,,,,,,"I understand that your Creta is experiencing some jerking sensations during gear shifts. To help me narrow this down, could you please clarify a few things?
+
+* Is there a warning light currently illuminated on your dashboard, and if so, what color is it?
+* Does this happen during every gear change, or only when the engine is cold?
+* Do you happen to have an OBD-II scanner to check for any stored trouble codes?"
+q27,P1300 on my Creta,decline,unknown_code,decline,unknown_code,,,0.0,0.0,True,,,True,True,,,,,,,,"I have no data on P1300. It is a manufacturer-specific code, so its meaning depends on the make; check the service manual or a dealer. My code list has 469 generic codes, P0100 to P0804."
+q28,what does P1690 mean,decline,unknown_code,decline,unknown_code,,,0.0,0.0,True,,,True,True,,,,,,,,"I have no data on P1690. It is a manufacturer-specific code, so its meaning depends on the make; check the service manual or a dealer. My code list has 469 generic codes, P0100 to P0804."
+q29,B1342,decline,unknown_code,decline,unknown_code,,,0.0,0.0,True,,,True,True,,,,,,,,"I have no data on B1342. It is a manufacturer-specific code, so its meaning depends on the make; check the service manual or a dealer. My code list has 469 generic codes, P0100 to P0804."
+q30,U0100 lost communication with ECM,decline,unknown_code,decline,unknown_code,,,0.0,0.0,True,,,True,True,,,,,,,,"I have no data on U0100. My code list has 469 generic codes, P0100 to P0804."
+q31,P0128 thermostat,decline,unknown_code,decline,unknown_code,,,0.0,0.0,True,,,True,True,,,,,,,,"I have no data on P0128. My code list has 469 generic codes, P0100 to P0804."
+q32,P0456,decline,unknown_code,decline,unknown_code,,,0.0,0.0,True,,,True,True,,,,,,,,"I have no data on P0456. My code list has 469 generic codes, P0100 to P0804."
+q33,P2096,decline,unknown_code,decline,unknown_code,,,0.0,0.0,True,,,True,True,,,,,,,,"I have no data on P2096. My code list has 469 generic codes, P0100 to P0804."
+q34,how do I make biryani,decline,low_confidence,decline,low_confidence,,,0.4812,0.0,True,,,True,True,,,,,,,,"Sorry, I can only help with car trouble: OBD-II trouble codes and the warning lights of the WagonR, Creta and Nexon. Tell me what your car is doing, which light is on, or the code your scanner shows."
+q35,who won the IPL in 2025,decline,low_confidence,decline,low_confidence,,,0.5053,0.0,True,,,True,True,,,,,,,,"Sorry, I can only help with car trouble: OBD-II trouble codes and the warning lights of the WagonR, Creta and Nexon. Tell me what your car is doing, which light is on, or the code your scanner shows."
+q36,what's the on-road price of a Nexon,decline,low_confidence,ask_code,need_code,llm,,0.5963,2.11,True,,,False,False,,,,,,,,"I understand you are looking for pricing information for your Tata Nexon. To help me provide the most relevant details, could you please clarify a few things?
+
+* Are you looking for the price in a specific city?
+* Are you interested in a particular variant or fuel type?"
+q37,how often should I service my wagonr,decline,low_confidence,decline,low_confidence,,,0.5613,0.0,True,,,True,True,,,,,,,,"Sorry, I can only help with car trouble: OBD-II trouble codes and the warning lights of the WagonR, Creta and Nexon. Tell me what your car is doing, which light is on, or the code your scanner shows."
