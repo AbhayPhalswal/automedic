@@ -1,0 +1,16 @@
+name: checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pytest
+      # Light checks only: no Carley material, no index, records and test set match the contract.
+      - run: pytest -q tests/test_contract.py -k "not answer_contract"

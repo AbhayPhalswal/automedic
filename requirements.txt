@@ -1,0 +1,8 @@
+# Tested on Python 3.12 (Windows). Pinned so everyone gets the same versions.
+fastembed==0.9.1        # bge-small embeddings on CPU via ONNX, no torch
+faiss-cpu==1.16.1
+rank-bm25==0.2.2
+numpy==2.5.5
+streamlit==1.68.0
+pytest==9.2.0
+anthropic==2.17.0       # only needed if LLM_PROVIDER uses Claude

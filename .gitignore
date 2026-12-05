@@ -1,0 +1,24 @@
+# --- never commit: the Carley guide's text or chunks -------------------
+*carley*
+*Carley*
+*CARLEY*
+data/private/
+# raw downloads (manual PDFs, scraped pages) stay on your machine;
+# say in data/DATA.md where to get them
+data/raw/
+# the index stores chunk text, so it is never committed either
+index/
+
+# --- python / tools ----------------------------------------------------
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ipynb_checkpoints/
+.env
+.streamlit/secrets.toml
+.graphify/
+graphify-out/
+.DS_Store
+Thumbs.db
