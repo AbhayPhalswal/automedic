@@ -5,7 +5,7 @@ downloads in data/raw/ (see data/DATA.md for where to get each one):
   - one record per generic OBD-II code from dtcdb, flagged where the
     Delaware DMV list disagrees
   - one record per section of the WagonR / Creta / Nexon warning-light pages,
-    with WARNING/CAUTION boxes copied into "warnings"
+    with WARNING/CAUTION/NOTICE boxes and "Caution:" lines copied into "warnings"
 
 Intermediates (codes.csv, docs.jsonl, data_notes.txt) go to data/raw/processed/,
 which is gitignored: docs.jsonl also holds the Carley guide text, which is
@@ -244,7 +244,8 @@ def creta_text(span: dict) -> str:
     if font.endswith(("-Re", "-Bo")) or t == " ":  # these fonts are stored normally
         return t
     t = "".join(chr(ord(c) + 29) if 3 <= ord(c) <= 93 and c != " " else c for c in t)
-    return "".join(CRETA_DIGITS.get(c, c) for c in t).replace("ȉ", "•")
+    t = "".join(CRETA_DIGITS.get(c, c) for c in t).replace("ȉ", "•")
+    return t.replace("ȁȂ", "“").replace("ȃ", "“").replace("Ȅ", "”")  # quote marks
 
 
 def page_lines(page, decode: bool = False) -> list[tuple[str, bool]]:
@@ -373,6 +374,10 @@ MAX_WARNING_CHARS = 500  # longer = PDF reading order bled other text into the b
 # Checked by eye against the PDF: these boxes belong to a neighbouring item on the page, not this light.
 WRONG_WARNINGS = ("If AIRBAG warning light does not blink",            # WagonR p77, on the charge-light record
                   "To avoid possible injury, do not oper- ate controls")  # WagonR p82, lighting lever
+# Checked by eye: the PDF section split put these boxes on the record after their light.
+MOVE_WARNINGS = {"The ESP® systems cannot prevent": "wagonr-manual-p82-s1",  # off the lighting-lever record
+                 "• If you operate the engine with this": "wagonr-manual-p76-s1"}  # oil-pressure notice, off "ABS"
+INLINE_CAUTION = re.compile(r"^Caution:\s*(.+?\.)\s*$", re.M | re.S)  # Nexon writes "Caution: ..." in the table
 
 
 def pick_title(section: str, text: str) -> str:
@@ -394,7 +399,8 @@ def warnings_in(section: str, text: str, split_boxes: bool = True) -> list[str]:
         bodies = []
     else:
         parts = BOX.split(text)  # [before, label, body, label, body, ...]
-        bodies = [b for lab, b in zip(parts[1::2], parts[2::2]) if lab.upper() != "NOTICE"]
+        bodies = parts[2::2]  # NOTICE boxes too: they say what damage driving on causes
+    bodies += INLINE_CAUTION.findall(text)
     return [join(b) for b in bodies if b.strip() and len(b) <= MAX_WARNING_CHARS
             and not re.match(r"\s*(Instrument Cluster|\d+-\d+)\b", b)  # page header = not a box
             and not join(b).startswith(WRONG_WARNINGS)]
@@ -444,6 +450,15 @@ def build_records(codes: pd.DataFrame, docs: list[dict]) -> list[dict]:
             "licence": MANUAL_LICENCE,
             **({"warnings": warns} if warns else {}),
         })
+    by_id = {r["id"]: r for r in recs}
+    for r in recs:
+        for w in list(r.get("warnings", [])):
+            dest = next((d for k, d in MOVE_WARNINGS.items() if w.startswith(k)), None)
+            if dest and dest != r["id"]:
+                r["warnings"].remove(w)
+                by_id[dest].setdefault("warnings", []).append(w)
+        if r.get("warnings") == []:
+            del r["warnings"]
     return recs
 
 
