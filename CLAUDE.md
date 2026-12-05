@@ -72,3 +72,12 @@ streamlit run app.py
 The pipeline uses Gemini if `GEMINI_API_KEY` is set in the environment (never commit a key).
 Without one, or with `AUTOMEDIC_LLM=extractive`, it answers from the records alone, which is
 enough to build the app and run the evaluation.
+
+**Until `data/clean/records.jsonl` is merged**, the real pipeline has nothing to search:
+`answer()` returns `reason="error"` and `retrieve()` raises `FileNotFoundError`. To work before
+then, point it at the hand-written test fixture (made-up text, never cite it as a real source):
+```
+$env:AUTOMEDIC_RECORDS="tests/fixtures/sample_records.jsonl"   # macOS/Linux: export AUTOMEDIC_RECORDS=...
+$env:AUTOMEDIC_LLM="extractive"
+```
+Unset both once the real data is in.

@@ -67,8 +67,20 @@ def test_test_set_columns():
                 assert row["expected_reason"] in config.DECLINE_REASONS, row
 
 
-def test_answer_contract():
+def test_answer_contract(monkeypatch, tmp_path):
     import pipeline
+    # Keep this light: the fixture, no LLM, a throwaway index (never the real data or Gemini).
+    monkeypatch.setenv("AUTOMEDIC_LLM", "extractive")
+    if hasattr(pipeline, "configure"):
+        pipeline.configure(config.ROOT / "tests" / "fixtures" / "sample_records.jsonl", tmp_path)
+    try:
+        _check_answers(pipeline)
+    finally:
+        if hasattr(pipeline, "configure"):
+            pipeline.configure()
+
+
+def _check_answers(pipeline):
     for q in ["", "What does P0420 mean?", "my car makes a noise"]:
         out = pipeline.answer(q)
         assert {"answer", "sources", "declined", "reason"} <= set(out)

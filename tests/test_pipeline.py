@@ -91,6 +91,13 @@ def test_safety_quote_comes_first_and_is_verbatim():
     assert {s["id"] for s in out["sources"]} == {"fx-P0420", "fx-creta-mil"}
 
 
+def test_llm_never_sees_warning_text():
+    hits = pipeline.retrieve("oil pressure warning light came on in my Creta")
+    assert hits[0]["id"] == "fx-creta-oil"
+    assert "WARNING (fixture text)" not in pipeline._context(hits)
+    assert "WARNING (fixture text)" in pipeline.record_text(hits[0])  # still indexed for search
+
+
 def test_no_safety_quote_without_a_car():
     out = pipeline.answer("What does P0420 mean?")
     assert "⚠️" not in out["answer"]

@@ -84,14 +84,18 @@ def strip_vehicle(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
 
-def record_text(rec: dict) -> str:
-    """The text that is chunked, embedded and shown to the LLM. The car name is left out on purpose."""
+def record_text(rec: dict, with_warnings: bool = True) -> str:
+    """The text that is chunked and embedded. The car name is left out on purpose.
+
+    with_warnings=False is what the LLM sees: warnings are quoted only by safety_quotes(), so the
+    LLM never gets the chance to reword them.
+    """
     parts = [f"{rec['code']} {rec['title']}".strip(), rec.get("description", "")]
     if rec.get("causes"):
         parts.append("Causes: " + "; ".join(rec["causes"]))
     if rec.get("steps"):
         parts.append("Steps: " + "; ".join(rec["steps"]))
-    if rec.get("warnings"):
+    if with_warnings and rec.get("warnings"):
         parts.append(" ".join(rec["warnings"]))
     return "\n".join(p for p in parts if p)
 
@@ -372,7 +376,7 @@ def _context(hits: list[dict]) -> str:
     for n, h in enumerate(hits, 1):
         where = (f"{h['vehicle']} owner's manual: " if h.get("vehicle") else "") + h["source"]
         where += f", p. {h['page']}" if h.get("page") else ""
-        blocks.append(f"[{n}] ({where})\n{record_text(h)}")
+        blocks.append(f"[{n}] ({where})\n{record_text(h, with_warnings=False)}")
     return "\n\n".join(blocks)
 
 
