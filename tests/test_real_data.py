@@ -73,3 +73,40 @@ def test_light_missing_from_the_cars_pages_asks_for_code(query):
 def test_light_on_the_cars_pages_is_answered():
     out = pipeline.answer("airbag light on my wagonr")
     assert not out["declined"] and out["sources"][0]["id"] == "wagonr-manual-p77-s1"
+
+
+def _chat(*messages):
+    """Send messages one after another, as the app does; return every reply."""
+    history, outs = [], []
+    for m in messages:
+        out = pipeline.answer(m, history=history)
+        history += [{"role": "user", "content": m},
+                    {"role": "assistant", "content": out["answer"], "reason": out["reason"]}]
+        outs.append(out)
+    return outs
+
+
+@pytest.mark.parametrize("first,reply,want", [
+    ("my car shakes when idling", "it's a WagonR, the check engine light is blinking", {"wagonr-manual-p78-s1"}),
+    ("check engine light is on", "wagonr", {"wagonr-manual-p78-s1"}),
+    ("my wagonr shakes when idling", "P0300", {"P0300", "wagonr-manual-p78-s1"}),
+])
+def test_follow_up_answers_use_what_was_said_before(first, reply, want):
+    asked, answered = _chat(first, reply)
+    assert asked["reason"] == "need_code" and "?" in asked["answer"]
+    assert not answered["declined"], answered["answer"]
+    got = {s["id"] for s in answered["sources"]} | {s["code"] for s in answered["sources"]}
+    assert want <= got, got
+
+
+def test_off_topic_after_questions_still_declined():
+    asked, off = _chat("my car shakes when idling", "best pizza in Delhi")
+    assert asked["reason"] == "need_code"
+    assert off["declined"] and off["reason"] == "low_confidence"
+
+
+def test_no_lights_reply_is_not_read_as_a_light():
+    asked, again = _chat("my car shakes when idling", "it's a creta, no lights on the dashboard")
+    assert again["reason"] == "need_code", again["answer"]
+    assert "covers that light" not in again["answer"] and "Which car" not in again["answer"]
+    assert "warning light on the dashboard" not in again["answer"]
