@@ -555,9 +555,14 @@ def _extractive_answer(hits: list[dict]) -> str:
     """An answer assembled from the records themselves, every line cited."""
     parts = []
     for n, h in enumerate(hits, 1):
-        name = f"{h['code']}: {h['title']}" if h["code"] else h["title"]
-        if h.get("vehicle"):
-            name += f" ({h['vehicle']} owner's manual" + (f", p. {h['page']})" if h.get("page") else ")")
+        if h["code"]:
+            name = f"{h['code']}: {h['title']}"
+        elif h.get("vehicle"):
+            # Not the title: a manual page can cover several lights, so its title may name a
+            # neighbouring one ("oil light on nexon" is on a page titled "Turn Signal").
+            name = f"{h['vehicle']} owner's manual" + (f", p. {h['page']}" if h.get("page") else "")
+        else:
+            name = h["title"]
         lines = [f"**{name}** [{n}]"]
         passage = _passage(h)
         if passage:
