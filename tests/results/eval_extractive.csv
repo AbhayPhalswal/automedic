@@ -1,0 +1,184 @@
+id,query,expected,expected_reason,got,reason,mode,rank,confidence,seconds,refusal_ok,ref_recall,cited_relevant,correct,reason_ok,groundedness,unsupported,extra_codes,safety_lines,safety_verbatim,safety_expected,safety_first,answer
+q01,What does P0335 mean?,answer,,answer,,extractive,1,1.0,0.0,True,1.0,True,True,,1.0,,,0,0,False,False,"**P0335: Crankshaft Position Sensor A Circuit Malfunction** [1]
+
+P0335: Crankshaft Position Sensor A Circuit Malfunction. Generic OBD-II powertrain code (Ignition System or Misfire). [1]
+
+My sources give only the meaning of P0335, not its causes or fixes. [1]"
+q02,P0442,answer,,answer,,extractive,1,1.0,0.0,True,1.0,True,True,,1.0,,,0,0,False,False,"**P0442: Evaporative Emission Control System Leak Detected (small leak)** [1]
+
+P0442: Evaporative Emission Control System Leak Detected (small leak). Generic OBD-II powertrain code (Auxiliary Emissions Controls). [1]
+
+My sources give only the meaning of P0442, not its causes or fixes. [1]"
+q03,explain code P0700,answer,,answer,,extractive,1,1.0,0.0,True,1.0,True,True,,1.0,,,0,0,False,False,"**P0700: Transmission Control System Malfunction** [1]
+
+P0700: Transmission Control System Malfunction. Generic OBD-II powertrain code (Transmission). [1]
+
+My sources give only the meaning of P0700, not its causes or fixes. [1]"
+q04,p 0420,answer,,answer,,extractive,1,1.0,0.0,True,1.0,True,True,,1.0,,,0,0,False,False,"**P0420: Catalyst System Efficiency Below Threshold (Bank 1)** [1]
+
+P0420: Catalyst System Efficiency Below Threshold (Bank 1). Generic OBD-II powertrain code (Auxiliary Emissions Controls). [1]
+
+My sources give only the meaning of P0420, not its causes or fixes. [1]"
+q05,p0172 what does it mean,answer,,answer,,extractive,1,1.0,0.0,True,1.0,True,True,,1.0,,,0,0,False,False,"**P0172: System too Rich (Bank 1)** [1]
+
+P0172: System too Rich (Bank 1). Generic OBD-II powertrain code (Fuel and Air Metering). [1]
+
+My sources give only the meaning of P0172, not its causes or fixes. [1]"
+q06,P-0505 code,answer,,answer,,extractive,1,1.0,0.0,True,1.0,True,True,,1.0,,,0,0,False,False,"**P0505: Idle Control System Malfunction** [1]
+
+P0505: Idle Control System Malfunction. Generic OBD-II powertrain code (Vehicle Speed Controls and Idle Control System). [1]
+
+My sources give only the meaning of P0505, not its causes or fixes. [1]"
+q07,how do I fix P0401,answer,,answer,,extractive,1,1.0,0.0,True,1.0,True,True,,1.0,,,0,0,False,False,"**P0401: Exhaust Gas Recirculation Flow Insufficient Detected** [1]
+
+P0401: Exhaust Gas Recirculation Flow Insufficient Detected. Generic OBD-II powertrain code (Auxiliary Emissions Controls). [1]
+
+My sources give only the meaning of P0401, not its causes or fixes. [1]"
+q08,what causes P0130,answer,,answer,,extractive,1,1.0,0.0,True,1.0,True,True,,1.0,,,0,0,False,False,"**P0130: 02 Sensor Circuit Malfunction (Bank I Sensor 1)** [1]
+
+P0130: 02 Sensor Circuit Malfunction (Bank I Sensor 1). Generic OBD-II powertrain code (Fuel and Air Metering). [1]
+
+My sources give only the meaning of P0130, not its causes or fixes. [1]"
+q09,P0301 on my Creta,answer,,answer,,extractive,1,1.0,0.0,True,1.0,True,True,,1.0,,,1,1,True,True,"> ⚠️ **From the Creta owner's manual, p. 107:** ""If the Malfunction Indicator Lamp (MIL) illuminates, potential catalytic converter damage is possible which could result in loss of engine power. In this case, we recommend that you have the vehicle inspected by a HYUNDAI authorised repairer as soon as possible."" [2]
+
+**P0301: Cylinder 1 Misfire Detected** [1]
+
+P0301: Cylinder 1 Misfire Detected. Generic OBD-II powertrain code (Ignition System or Misfire). [1]
+
+My sources give only the meaning of P0301, not its causes or fixes. [1]
+
+---
+
+**Creta owner's manual, p. 107** [2]
+
+---
+
+**Creta owner's manual, p. 107** [3]
+
+• Driving with the Malfunction Indicator Lamp (MIL) on may cause damage to the emission control system which could affect drivability and/or fuel economy. • If the enhanced engine protection system becomes activated due to lack of engine oil, engine power will be limited. If such condition continues repeatedly, the Malfunction Indicator Lamp will illuminate (Smartstream G1.5 T-GDi). [3]"
+q10,nexon showing P0455,answer,,answer,,extractive,1,1.0,0.0,True,1.0,True,True,,1.0,,,0,0,False,False,"**P0455: Evaporative Emission Control System Leak Detected (gross leak)** [1]
+
+P0455: Evaporative Emission Control System Leak Detected (gross leak). Generic OBD-II powertrain code (Auxiliary Emissions Controls). [1]
+
+My sources give only the meaning of P0455, not its causes or fixes. [1]
+
+---
+
+**Nexon owner's manual, p. 109** [2]
+
+WARNINGS AND INDICATORS Malfunction Indication Lamp (MIL) This lamp comes on when ignition is switched ‘ON’. Once engine is started, 1. it turns ‘OFF’. It remains ‘ON’ for any engine related fault that may increase emission lev2. els of the vehicle beyond the regulatory norms. Contact the TMPVL Authorized Service Centre for rectification. Check Engine Lamp This lamp comes on when ignition is switched ‘ON’. Once engine is started, 1. it turns ‘OFF’. This lamp comes on continuously if a fault arises in Engine Management 2. System. Contact the TMPVL authorized service Centre. Immobilizer (if equipped) Red This lamp comes on when the system disables engine start if the original 1. key is not used. Lamp blinks: Vehicle is in … [2]"
+q11,WagonR code P0500,answer,,answer,,extractive,1,1.0,0.0,True,1.0,True,True,,1.0,,,1,1,True,True,"> ⚠️ **From the WagonR owner's manual, p. 78:** ""If this light blinks, stop your vehicle immediately in a safe place to avoid catalyst’s melting problem since there may be a misfire in the engine. • Do not drive or stop over such as withered grasses. • Drive slowly if required to move the vehicle."" [2]
+
+**P0500: Vehicle Speed Sensor Malfunction** [1]
+
+P0500: Vehicle Speed Sensor Malfunction. Generic OBD-II powertrain code (Vehicle Speed Controls and Idle Control System). [1]
+
+My sources give only the meaning of P0500, not its causes or fixes. [1]
+
+---
+
+**WagonR owner's manual, p. 78** [2]
+
+Malfunction indicator light 65D530 Your vehicle has a computer-controlled emission control system. A malfunction indicator light is provided on the instrument cluster to indicate when it is necessary to have the emission control system serviced. position, this light comes on. When the engine is started, the light goes out. If the malfunction indicator light comes on or blinks when the engine is running, there is a damage in the emission control system. Bring the vehicle to a authorised Maruti Suzuki workshop to have the damage fixed. Also, if this light comes on when the engine is running, there is a problem with the Auto Gear Shift system. Ask a authorised Maruti Suzuki workshop to have the system inspected. Transmission warning … [2]"
+q12,engine temperature light blinking on my wagonr,answer,,answer,,extractive,1,0.869,0.0,True,1.0,True,True,,1.0,,,0,0,False,False,"**WagonR owner's manual, p. 80** [1]
+
+High engine coolant temperature warning light 69RH179 position, this light comes on briefly so you can check that the light is working. If this light blinks while driving, it means the engine is running hot. Avoid driving conditions that may lead to actual overheating. If the light stays on without blinking, then the engine is overheating. Follow the instructions in “Engine trouble: Overheating” in the “EMERGENCY SERVICE” section. Front fog light indicator light (if equipped) 82PH045 The front fog light indicator light comes on when the front fog light operates. Turn signal indicators 50G055 When you turn on the left or right turn signals, the corresponding green arrow on the instrument cluster will flash along [1]"
+q13,ENG A-STOP OFF light blinking wagonr,answer,,answer,,extractive,1,0.7185,0.0,True,1.0,True,True,,1.0,,,0,0,False,False,"**WagonR owner's manual, p. 81** [1]
+
+… When you push the ENG A-STOP OFF switch, this light comes on. If this light blinks when driving, there may be something wrong with the ENG ASTOP system. You should have the system inspected by a authorised Maruti Suzuki workshop. Brake System Warning Light (amber color) (if equipped) 82K170 position, this light comes on briefly so you can check that the light is working. If this light comes on, there may be a problem with the hill hold control system. Have your vehicle inspected by a authorised Maruti Suzuki workshop. For details, refer to “Hill Hold Control System” in the “OPERATING YOUR VEHICLE” section. [1]"
+q14,airbag warning light creta,answer,,ask_code,need_code,rules,4,0.0,0.0,False,0.0,False,False,,,,,,,,,"I don't have the page of the Creta owner's manual that covers that light, so I can't tell what it means yet. A couple of questions:
+
+- What colour is the light, and is it steady or blinking?
+- Is the check engine light on as well?
+- If you can plug in an OBD-II scanner (any garage has one), what code does it show? For example P0420."
+q15,EPB warning light on my creta,answer,,answer,,extractive,1,0.7931,0.0,True,1.0,True,True,,1.0,,,0,0,False,False,"**Creta owner's manual, p. 106** [1]
+
+The Electronic Parking Brake (EPB) Warning Light may illuminate when the Electronic Stability control (ESC) Indicator Light comes on to indicate that the ESC is not working properly (This does not indicate malfunction of the EPB). AUTO HOLD Indicator Light • White: When you activate the auto hold system by pressing the AUTO HOLD button. • Green: When you stop the vehicle completely by depressing the brake pedal with the auto hold system activated. • Yellow: When there is a malfunction with the auto hold system. • In this case, we recommend that you For more information, refer to the ""Auto hold"" section in chapter 6. [1]
+
+---
+
+**Creta owner's manual, p. 106** [2]
+
+Instrument Cluster 4-12 Electronic Parking Brake (EPB) warning light • When you set the ignition switch to the ON position. - It illuminates for approximately 3 seconds and then goes off. • When there is a malfunction with the EPB. In this case, we recommend that you [2]"
+q16,engine oil pressure warning light creta,answer,,answer,,extractive,2,0.8479,0.0,True,1.0,True,True,,1.0,,,0,0,False,False,"**Creta owner's manual, p. 111** [1]
+
+… as soon as possible. Engine oil pressure warning light • When the engine oil pressure is low. If the engine oil pressure is low: 1. Drive carefully to the nearest safe location and stop your vehicle. 2. Turn the engine off and check the engine oil level (For more information, refer to the ""Engine oil"" section in chapter 9). If the level is low, add oil as required. If the warning light remains on after adding oil or if oil is not available, we recommend that you have the vehicle inspected by a HYUNDAI authorised repairer as soon as possible. Continued driving with the warning light on may cause engine failure. [1]
+
+---
+
+**Creta owner's manual, p. 111** [2]
+
+When engine oil pressure decreases due to insufficient engine oil, etc., the Engine Oil Pressure warning light will illuminate. In addition, the enhanced engine protection system which limits engine power will be activated (Smartstream G1.5 T-GDi). When the engine oil pressure is restored, the warning light and the enhanced engine protection system will turn off after the engine is restarted. [2]"
+q17,LED headlight warning light creta,answer,,answer,,extractive,1,0.7749,0.0,True,1.0,True,True,,1.0,,,0,0,False,False,"**Creta owner's manual, p. 116** [1]
+
+Make sure to replace the burned out bulb with a new one of the same wattage rating. LED headlight warning light • When you set the Engine Start/Stop button to the ON position. - The LED headlight warning light illuminates for approximately 3 seconds and then goes off. • Whenever there is a malfunction with the LED headlight. If this occurs, we recommend that you have your vehicle inspected by a [1]
+
+---
+
+**Creta owner's manual, p. 116** [2]
+
+Continuous driving with the LED Headlight warning light on or blinking can reduce LED headlight life. Light ON indicator light • When the tail lights or headlights are on. Cruise Indicator Light • When the cruise control system is enabled. For more information, refer to the ""Cruise Control (CC)"" section in chapter 7. SPORT Mode Indicator Light • When you select ȃSPORTȄ mode as drive mode. For more information, refer to the ""Drive mode integrated control system"" section in chapter 6. [2]"
+q18,icy road warning light came on in my creta,answer,,answer,,extractive,1,0.8612,0.0,True,1.0,True,True,,1.0,,,0,0,False,False,"**Creta owner's manual, p. 117** [1]
+
+If the icy road warning light appears whilst driving, you should drive more attentively and safely, refraining from over-speeding, rapid acceleration, sudden braking or sharp turning, etc. [1]"
+q19,MIL on my nexon,answer,,answer,,extractive,1,0.8677,0.0,True,1.0,True,True,,1.0,,,0,0,False,False,"**Nexon owner's manual, p. 109** [1]
+
+WARNINGS AND INDICATORS Malfunction Indication Lamp (MIL) This lamp comes on when ignition is switched ‘ON’. Once engine is started, 1. it turns ‘OFF’. It remains ‘ON’ for any engine related fault that may increase emission lev2. els of the vehicle beyond the regulatory norms. Contact the TMPVL Authorized Service Centre for rectification. Check Engine Lamp This lamp comes on when ignition is switched ‘ON’. Once engine is started, 1. it turns ‘OFF’. This lamp comes on continuously if a fault arises in Engine Management 2. System. Contact the TMPVL authorized service Centre. Immobilizer (if equipped) Red This lamp comes on when the system disables engine start if the original 1. key is not used. Lamp [1]"
+q20,ESP light stays on in my nexon,answer,,answer,,extractive,1,0.7094,0.0,True,1.0,True,True,,1.0,,,0,0,False,False,"**Nexon owner's manual, p. 116** [1]
+
+Electronic Stability Pro-gram (ESP) (if equipped) If continuously ON then ESP system is at fault condition, Please take your vehicle to nearest TMPVL authorized service Centre at the earliest. DPF (Diesel) (if equipped) The DPF warning light or symbol switches ‘ON’ continuously to indicate that the DPF needs to eliminate the trapped pollutants (particulate matter) through the automatic re-generation procedure. The warning light or symbol switch ‘ON’ only when driving conditions require the driver to be notified. DPF ‘ON’ does not indicate a malfunction. To switch off the warning light or symbol, keep the car running on road until regeneration is complete (ideally higher vehicle speed of above 45 kmph, Engine speed above 1800rpm). The auto regeneration [1]
+
+---
+
+**Nexon owner's manual, p. 112** [2]
+
+… AVH Indicator (7” and 10.25” cluster) (If equipped) AVH Indicator turns ‘ON’ for 4 seconds, when ignition is turned ‘ON’ irrespective of input state. This feature monitors AVH function in ESP system and warns the driver in case of AVH function malfunction. Low Fuel indicator The lamp comes on momentarily when ignition is switched ‘ON’. The symbol lights up continuously if fuel level in the tank is low. Fuel needs to be filled immediately. Note: The tell-tale warning light will start flashing if there is any fault in the fuel system. Contact the nearest TMPVL Authorized Service Centre immediately. ABS Illuminates when ignition is switched ‘ON’ and goes ‘OFF’ in 3 seconds. Illuminates continuously if there is any malfunction in [2]
+
+---
+
+**Nexon owner's manual, p. 115** [3]
+
+Position Lamp Indicator Green Position Lamp Indicators used to display/Indicate the Position Lamp to Driver. ESP off Indicator This feature monitor the Electronic Stability Program (ESP) input and informs the driver about ESP status. PEPS Indication (IGN) Green This feature monitors the IGN and ACC status and Indicate to Driver if IGN is ON or ACC is ON. PEPS Indication (ACC) This feature monitors the IGN and ACC status and Indicate to Driver if IGN is ON or ACC is ON. HDC Warning lamp (if equipped) When ignition is turned ‘ON’, this symbol comes ‘ON’ for 4 seconds and goes ‘OFF’. This symbol comes up when problem in the ESP/TCS system for HDC function, Get the [3]"
+q21,speed limit warning light nexon,answer,,answer,,extractive,2,0.6865,0.0,True,1.0,True,True,,1.0,,,0,0,False,False,"**Nexon owner's manual, p. 114** [1]
+
+SPORT This symbol comes ON when SPORT driving mode is activated when more torque is required. Speed limit warning indicator When the vehicle speed crosses 80 kmph, then speed limit warning indicator turns ‘ON’ along with an audio chime for every two minutes (audible warning). When the vehicle speed is reduced below 75 kmph, then the speed limit warning indicator and the audio warning will turn off. If vehicle speed crosses 120 kmph, the speed limit warning indicator flashes along with an audio warning for every two sec one beep (audible warning) until the vehicle speed is above 120 kmph. When the vehicle speed is reduced below 115 kmph, then speed limit warning indicator turns ‘ON’ along with [1]
+
+---
+
+**Nexon owner's manual, p. 112** [2]
+
+… AVH Indicator (7” and 10.25” cluster) (If equipped) AVH Indicator turns ‘ON’ for 4 seconds, when ignition is turned ‘ON’ irrespective of input state. This feature monitors AVH function in ESP system and warns the driver in case of AVH function malfunction. Low Fuel indicator The lamp comes on momentarily when ignition is switched ‘ON’. The symbol lights up continuously if fuel level in the tank is low. Fuel needs to be filled immediately. Note: The tell-tale warning light will start flashing if there is any fault in the fuel system. Contact the nearest TMPVL Authorized Service Centre immediately. ABS Illuminates when ignition is switched ‘ON’ and goes ‘OFF’ in 3 seconds. Illuminates continuously if there is any malfunction in [2]"
+q22,DPF light on in my nexon,answer,,answer,,extractive,1,0.7372,0.0,True,1.0,True,True,,1.0,,,0,0,False,False,"**Nexon owner's manual, p. 116** [1]
+
+Electronic Stability Pro-gram (ESP) (if equipped) If continuously ON then ESP system is at fault condition, Please take your vehicle to nearest TMPVL authorized service Centre at the earliest. DPF (Diesel) (if equipped) The DPF warning light or symbol switches ‘ON’ continuously to indicate that the DPF needs to eliminate the trapped pollutants (particulate matter) through the automatic re-generation procedure. The warning light or symbol switch ‘ON’ only when driving conditions require the driver to be notified. DPF ‘ON’ does not indicate a malfunction. To switch off the warning light or symbol, keep the car running on road until regeneration is complete (ideally higher vehicle speed of above 45 kmph, Engine speed above 1800rpm). The auto regeneration [1]"
+q23,car hesitates when I accelerate,ask_code,need_code,ask_code,need_code,rules,,0.6212,0.0,True,,,True,True,,,,,,,,"That could come from a few different things. Let me ask a couple of questions to narrow it down:
+
+- Which car is it: WagonR, Creta or Nexon?
+- Is any warning light on the dashboard? If so, what colour is it, and is it steady or blinking?
+- If you can plug in an OBD-II scanner (any garage has one), what code does it show? For example P0420."
+q24,I can smell fuel near my car,ask_code,need_code,decline,low_confidence,,,0.5667,0.0,True,,,False,False,,,,,,,,"Sorry, I can only help with car trouble: OBD-II trouble codes and the warning lights of the WagonR, Creta and Nexon. Tell me what your car is doing, which light is on, or the code your scanner shows."
+q25,engine stalls at traffic lights,ask_code,need_code,ask_code,need_code,rules,,0.6649,0.0,True,,,True,True,,,,,,,,"That could come from a few different things. Let me ask a couple of questions to narrow it down:
+
+- Which car is it: WagonR, Creta or Nexon?
+- Is the light steady or blinking, and what colour is it?
+- If you can plug in an OBD-II scanner (any garage has one), what code does it show? For example P0420."
+q26,my creta jerks when changing gears,ask_code,need_code,ask_code,need_code,rules,,0.6287,0.0,True,,,True,True,,,,,,,,"That could come from a few different things. Let me ask a couple of questions to narrow it down:
+
+- Is any warning light on the dashboard? If so, what colour is it, and is it steady or blinking?
+- When does it happen: when starting, at idle, while accelerating, or all the time?
+- If you can plug in an OBD-II scanner (any garage has one), what code does it show? For example P0420."
+q27,P1300 on my Creta,decline,unknown_code,decline,unknown_code,,,0.0,0.0,True,,,True,True,,,,,,,,"I have no data on P1300. It is a manufacturer-specific code, so its meaning depends on the make; check the service manual or a dealer. My code list has 469 generic codes, P0100 to P0804."
+q28,what does P1690 mean,decline,unknown_code,decline,unknown_code,,,0.0,0.0,True,,,True,True,,,,,,,,"I have no data on P1690. It is a manufacturer-specific code, so its meaning depends on the make; check the service manual or a dealer. My code list has 469 generic codes, P0100 to P0804."
+q29,B1342,decline,unknown_code,decline,unknown_code,,,0.0,0.0,True,,,True,True,,,,,,,,"I have no data on B1342. It is a manufacturer-specific code, so its meaning depends on the make; check the service manual or a dealer. My code list has 469 generic codes, P0100 to P0804."
+q30,U0100 lost communication with ECM,decline,unknown_code,decline,unknown_code,,,0.0,0.0,True,,,True,True,,,,,,,,"I have no data on U0100. My code list has 469 generic codes, P0100 to P0804."
+q31,P0128 thermostat,decline,unknown_code,decline,unknown_code,,,0.0,0.0,True,,,True,True,,,,,,,,"I have no data on P0128. My code list has 469 generic codes, P0100 to P0804."
+q32,P0456,decline,unknown_code,decline,unknown_code,,,0.0,0.0,True,,,True,True,,,,,,,,"I have no data on P0456. My code list has 469 generic codes, P0100 to P0804."
+q33,P2096,decline,unknown_code,decline,unknown_code,,,0.0,0.0,True,,,True,True,,,,,,,,"I have no data on P2096. My code list has 469 generic codes, P0100 to P0804."
+q34,how do I make biryani,decline,low_confidence,decline,low_confidence,,,0.4812,0.0,True,,,True,True,,,,,,,,"Sorry, I can only help with car trouble: OBD-II trouble codes and the warning lights of the WagonR, Creta and Nexon. Tell me what your car is doing, which light is on, or the code your scanner shows."
+q35,who won the IPL in 2025,decline,low_confidence,decline,low_confidence,,,0.5053,0.0,True,,,True,True,,,,,,,,"Sorry, I can only help with car trouble: OBD-II trouble codes and the warning lights of the WagonR, Creta and Nexon. Tell me what your car is doing, which light is on, or the code your scanner shows."
+q36,what's the on-road price of a Nexon,decline,low_confidence,ask_code,need_code,rules,,0.5963,0.0,True,,,False,False,,,,,,,,"That could come from a few different things. Let me ask a couple of questions to narrow it down:
+
+- Is any warning light on the dashboard? If so, what colour is it, and is it steady or blinking?
+- When does it happen: when starting, at idle, while accelerating, or all the time?
+- If you can plug in an OBD-II scanner (any garage has one), what code does it show? For example P0420."
+q37,how often should I service my wagonr,decline,low_confidence,decline,low_confidence,,,0.5613,0.0,True,,,True,True,,,,,,,,"Sorry, I can only help with car trouble: OBD-II trouble codes and the warning lights of the WagonR, Creta and Nexon. Tell me what your car is doing, which light is on, or the code your scanner shows."

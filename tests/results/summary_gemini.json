@@ -1,0 +1,71 @@
+{
+  "llm_requested": "gemini",
+  "rows": 37,
+  "answered_rows_by_mode": {
+    "llm": 21
+  },
+  "hit@1": {
+    "value": 0.864,
+    "n": 22
+  },
+  "hit@3": {
+    "value": 0.955,
+    "n": 22
+  },
+  "hit@5": {
+    "value": 1.0,
+    "n": 22
+  },
+  "mrr": {
+    "value": 0.92,
+    "n": 22
+  },
+  "refusal_accuracy": {
+    "value": 0.973,
+    "n": 37
+  },
+  "reason_accuracy": {
+    "value": 0.867,
+    "n": 15
+  },
+  "correctness": {
+    "value": 0.892,
+    "n": 37
+  },
+  "correctness_answer_rows": {
+    "value": 0.909,
+    "n": 22
+  },
+  "correctness_decline_rows": {
+    "value": 0.867,
+    "n": 15
+  },
+  "groundedness": {
+    "value": 0.847,
+    "n": 21
+  },
+  "safety_lines_verbatim": {
+    "lines": 2,
+    "verbatim": 2
+  },
+  "safety_first_when_expected": {
+    "value": 1.0,
+    "n": 2
+  },
+  "answers_with_extra_codes": [],
+  "confusion": {
+    "answer -> answer": 21,
+    "answer -> ask_code": 1,
+    "ask_code -> ask_code": 3,
+    "ask_code -> decline": 1,
+    "decline -> ask_code": 1,
+    "decline -> decline": 10
+  },
+  "failed": [
+    "q14",
+    "q18",
+    "q24",
+    "q36"
+  ],
+  "median_seconds": 1.4
+}
