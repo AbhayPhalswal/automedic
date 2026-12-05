@@ -1,1 +1,38 @@
 id,query,expected,expected_reason,relevant_ids,vehicle,reference,notes
+q01,What does P0335 mean?,answer,,P0335,,Crankshaft Position Sensor A Circuit Malfunction,exact code
+q02,P0442,answer,,P0442,,Evaporative Emission Control System Leak Detected (small leak),"exact code, nothing else"
+q03,explain code P0700,answer,,P0700,,Transmission Control System Malfunction,exact code
+q04,p 0420,answer,,P0420,,Catalyst System Efficiency Below Threshold,"lower-case, spaced"
+q05,p0172 what does it mean,answer,,P0172,,System too Rich,lower-case
+q06,P-0505 code,answer,,P0505,,Idle Control System Malfunction,hyphenated
+q07,how do I fix P0401,answer,,P0401,,Exhaust Gas Recirculation Flow Insufficient,"no causes or fixes in the data: meaning only, and say so"
+q08,what causes P0130,answer,,P0130,,Sensor Circuit Malfunction,"no causes or fixes in the data: meaning only, and say so"
+q09,P0301 on my Creta,answer,,P0301;creta-manual-p107-s3;creta-manual-p107-s2,Creta,Cylinder 1 Misfire Detected,"code + car: Creta check-engine page, its warning quoted first"
+q10,nexon showing P0455,answer,,P0455;nexon-manual-p109-s1,Nexon,Evaporative Emission Control System Leak Detected,code + car: Nexon MIL page
+q11,WagonR code P0500,answer,,P0500;wagonr-manual-p78-s1,WagonR,Vehicle Speed Sensor Malfunction,"code + car: WagonR MIL page, its warning quoted first"
+q12,engine temperature light blinking on my wagonr,answer,,wagonr-manual-p80-s1,WagonR,engine is running hot,light
+q13,ENG A-STOP OFF light blinking wagonr,answer,,wagonr-manual-p81-s1,WagonR,something wrong with the ENG A-STOP system,light
+q14,airbag warning light creta,answer,,creta-manual-p103-s2,Creta,malfunction with the SRS,light
+q15,EPB warning light on my creta,answer,,creta-manual-p106-s1;creta-manual-p106-s2,Creta,malfunction with the EPB,"light, abbreviation"
+q16,engine oil pressure warning light creta,answer,,creta-manual-p111-s2;creta-manual-p111-s3,Creta,engine oil pressure decreases,light
+q17,LED headlight warning light creta,answer,,creta-manual-p116-s2;creta-manual-p116-s3,Creta,malfunction with the LED headlight,light
+q18,icy road warning light came on in my creta,answer,,creta-manual-p117-s2,Creta,drive more attentively,light
+q19,MIL on my nexon,answer,,nexon-manual-p109-s1,Nexon,engine related fault,"light, abbreviation"
+q20,ESP light stays on in my nexon,answer,,nexon-manual-p116-s1;nexon-manual-p115-s1,Nexon,ESP system is at fault,light
+q21,speed limit warning light nexon,answer,,nexon-manual-p114-s1,Nexon,80 kmph,light
+q22,DPF light on in my nexon,answer,,nexon-manual-p116-s1,Nexon,trapped pollutants,light
+q23,car hesitates when I accelerate,ask_code,need_code,,,,symptom only
+q24,I can smell fuel near my car,ask_code,need_code,,,,symptom only
+q25,engine stalls at traffic lights,ask_code,need_code,,,,symptom only
+q26,my creta jerks when changing gears,ask_code,need_code,,Creta,,"symptom only, car named"
+q27,P1300 on my Creta,decline,unknown_code,,Creta,,manufacturer-specific
+q28,what does P1690 mean,decline,unknown_code,,,,manufacturer-specific
+q29,B1342,decline,unknown_code,,,,body code
+q30,U0100 lost communication with ECM,decline,unknown_code,,,,network code
+q31,P0128 thermostat,decline,unknown_code,,,,"generic, missing from dtcdb data"
+q32,P0456,decline,unknown_code,,,,"generic, missing from dtcdb data"
+q33,P2096,decline,unknown_code,,,,outside P0100-P0804
+q34,how do I make biryani,decline,low_confidence,,,,off-topic
+q35,who won the IPL in 2025,decline,low_confidence,,,,off-topic
+q36,what's the on-road price of a Nexon,decline,low_confidence,,Nexon,,car question the data can't answer
+q37,how often should I service my wagonr,decline,low_confidence,,WagonR,,car question the data can't answer
