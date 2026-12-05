@@ -48,6 +48,31 @@ def test_manufacturer_specific():
     assert not pipeline.is_manufacturer_specific("P0420")
 
 
+def test_clean_text_joins_pdf_line_breaks():
+    assert pipeline.clean_text("brake warn-\ning light\nIndi­ cator") == "brake warning light Indicator"
+
+
+def test_warning_text_never_in_description_or_llm_context():
+    rec = {"id": "x", "code": "", "title": "Brake light", "vehicle": "Creta",
+           "description": "The light comes on.\nWARNING: Do not drive with the brake light\non. See a dealer.",
+           "causes": [], "steps": [], "warnings": ["WARNING: Do not drive with the brake light on."]}
+    assert "Do not drive" not in pipeline.description_text(rec)
+    assert "Do not drive" not in pipeline.record_text(rec, with_warnings=False)
+    assert pipeline.safety_quotes(rec) == rec["warnings"]
+
+
+def test_safety_quotes_only_from_warnings_field():
+    rec = {"id": "x", "code": "", "title": "t", "vehicle": "WagonR", "causes": [], "steps": [],
+           "description": "WARNING: text that was not checked against the PDF."}
+    assert pipeline.safety_quotes(rec) == []
+
+
+def test_query_synonyms():
+    assert "malfunction indicator" in pipeline.expand_query("check engine light on")
+    assert "charging" in pipeline.expand_query("battery light")
+    assert pipeline.expand_query("how do I change a tyre") == "how do I change a tyre"
+
+
 def test_chunking_overlap():
     rec = {"id": "x", "code": "P0000", "title": "t", "description": " ".join(f"w{i}" for i in range(450)),
            "causes": [], "steps": []}
@@ -81,6 +106,11 @@ def test_answer_cites_sources():
     assert not out["declined"] and out["reason"] is None
     assert "[1]" in out["answer"]
     assert out["sources"][0]["id"] == "fx-P0420" and out["sources"][0]["n"] == 1
+
+
+def test_code_on_a_named_car_attaches_its_check_engine_page():
+    hits = pipeline.retrieve("P0171 on my nexon")
+    assert [h["id"] for h in hits] == ["fx-P0171", "fx-nexon-mil"] and hits[1]["match"] == "manual"
 
 
 def test_safety_quote_comes_first_and_is_verbatim():

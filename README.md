@@ -18,13 +18,13 @@ Group project for the Origins of AI end-term.
 ## Pipeline settings (all in `config.py`)
 | Step | Choice |
 |---|---|
-| Chunking | one text per record (code, title, description, causes, steps, warnings); records over **200 words** split into 200-word windows with **40-word overlap**, each chunk keeps the code and title |
+| Chunking | one text per record (code, title, description, causes, steps, warnings), with PDF line breaks and split words joined; records over **120 words** split into 120-word windows with **30-word overlap**, each chunk keeps the code and title. 120/30 put the right manual page first for 15 of 16 warning-light questions, 200/40 for 13 |
 | Embeddings | `BAAI/bge-small-en-v1.5` (384-dim, free, CPU) via fastembed, cosine similarity |
 | Vector store | FAISS `IndexFlatIP` in `index/` (gitignored) |
-| Retrieval | OBD-II code in the question → exact lookup; otherwise BM25 (rank-bm25) + vector, fused with Reciprocal Rank Fusion (k = 60), top 5 |
-| Declining | on the best hit's cosine: below `DECLINE_THRESHOLD` → decline; a generic code needs `ANSWER_THRESHOLD`, a manual page of the user's car `MANUAL_THRESHOLD`; in between → ask for the code. Tuned with `python pipeline.py tune` |
+| Retrieval | OBD-II code in the question → exact lookup, plus the check-engine-light page of the car the user names (chosen by rule: a stored code is what turns that light on). Otherwise BM25 (rank-bm25) + vector, fused with Reciprocal Rank Fusion (k = 60), top 5. A question about a light on a named car searches only that car's manual, with everyday names mapped to the manual's ("battery light" → charging system warning light) |
+| Declining | on the best hit's cosine: below `DECLINE_THRESHOLD` → decline; a generic code needs `ANSWER_THRESHOLD`, a manual page of the user's car `MANUAL_THRESHOLD`; in between → ask for the code. Tuned on the real records with `python pipeline.py tune tests/tune_set.csv` (Abhay's 32 questions, kept apart from Harsha's `test_set.csv` so the evaluation stays held-out) |
 | Generation | Gemini `gemini-3.1-flash-lite`, temperature 0, answers only from numbered sources. Without `GEMINI_API_KEY` (or with `AUTOMEDIC_LLM=extractive`) the answer is assembled from the records |
-| Safety | WARNING/CAUTION text quoted word for word from the manual of the car the user names, placed first; other cars' manuals are never used |
+| Safety | only the records' `warnings` (WARNING/CAUTION boxes checked against the PDFs) are quoted, word for word, from the manual of the car the user names, placed first. The LLM never sees that text, and other cars' manuals are never used |
 
 ## Run
 ```
@@ -34,7 +34,7 @@ pip install -r requirements.txt
 $env:GEMINI_API_KEY="..."         # optional. cmd: set GEMINI_API_KEY=...  macOS/Linux: export GEMINI_API_KEY=...
 python pipeline.py build          # build the index from data/clean/records.jsonl
 python pipeline.py ask "What does P0420 mean?"
-python pipeline.py tune           # pick the decline thresholds on tests/test_set.csv
+python pipeline.py tune tests/tune_set.csv   # pick the decline thresholds
 streamlit run app.py
 ```
 

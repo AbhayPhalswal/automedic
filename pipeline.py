@@ -7,7 +7,7 @@
 CLI:
     python pipeline.py build                 build index/ from data/clean/records.jsonl
     python pipeline.py ask "What is P0420?"  answer one question
-    python pipeline.py tune [test_set.csv]   pick the decline thresholds on the test set
+    python pipeline.py tune tests/tune_set.csv   pick the decline thresholds (Abhay's tuning set)
 
 Design notes
 - Chunking: each record becomes one text (code, title, description, causes, steps, warnings).
@@ -17,8 +17,13 @@ Design notes
   top hit always scores about 1/61 however relevant it is). An exact code match skips the
   thresholds; a well-formed code that is not in the data is declined, never answered from a
   neighbouring code.
-- Safety warnings are copied word for word from the manual of the car the user names, put first,
-  and never written by the LLM. Manuals of other cars are never used.
+- Safety warnings are the records' `warnings`, copied word for word from the manual of the car
+  the user names and put first. Their text is cut out of what the LLM sees, so it can't reword
+  them. Manuals of other cars are never used.
+- A code question about a named car also cites that car's check-engine-light page, picked by
+  rule (_find_mil_pages), since a stored powertrain code is what turns that light on.
+- A question about a light on a named car searches only that car's manual; everyday names
+  ("battery light") are expanded to the manual's words (QUERY_SYNONYMS).
 - Sources are built in code from the records. The LLM only writes the explanation and cites [n];
   citations to numbers that don't exist are removed. Without an API key (or if the LLM fails)
   the answer is assembled from the records themselves ("extractive" mode).
@@ -43,8 +48,27 @@ VEHICLE_RE = {
     "Creta": re.compile(r"\bcreta\b", re.IGNORECASE),
     "Nexon": re.compile(r"\bnexon\b", re.IGNORECASE),
 }
-WARNING_RE = re.compile(r"\b(WARNING|CAUTION|DANGER)\b")
 TOKEN_RE = re.compile(r"[a-z0-9]+")
+# The malfunction indicator lamp (check engine light) comes on for every powertrain code.
+MIL_RE = re.compile(r"malfunction\s+indicat|check\s+engine|\bMIL\b", re.IGNORECASE)
+LIGHT_RE = re.compile(r"\b(lights?|lamps?|indicators?|tell-?tales?|warning|symbols?|icons?|CEL|MIL)\b", re.IGNORECASE)
+# What owners call a light -> the words the manuals use. Only used when a car is named, since
+# without one only code records are searched and these words would pull in the wrong codes.
+QUERY_SYNONYMS = [
+    (re.compile(r"\b(check|chk)[\s-]*engine\b|\bengine\s+(warning\s+)?(light|lamp)\b|\bCEL\b|\bMIL\b", re.I),
+     "malfunction indicator lamp MIL check engine"),
+    (re.compile(r"\b(battery|charging|alternator)\s+(warning\s+)?(light|lamp|telltale)\b", re.I),
+     "charging system warning light battery not charging"),
+    (re.compile(r"\boil\s+(pressure\s+)?(warning\s+)?(light|lamp)\b", re.I), "low engine oil pressure warning light"),
+    (re.compile(r"\b(temp|temperature|coolant|overheat\w*)\s+(warning\s+)?(light|lamp|gauge)\b|\boverheat", re.I),
+     "high engine coolant temperature warning light"),
+    (re.compile(r"\b(air\s*bag|srs)\s+(warning\s+)?(light|lamp)\b", re.I), "airbag warning light"),
+    (re.compile(r"\b(hand\s*brake|parking\s+brake|e-?brake)\s+(warning\s+)?(light|lamp)\b", re.I),
+     "parking brake warning light"),
+    (re.compile(r"\b(tyre|tire)\s+(pressure\s+)?(warning\s+)?(light|lamp)\b|\btpms\b", re.I),
+     "low tyre pressure warning light"),
+]
+TEXT_VERSION = 2  # bump when record_text/chunking changes, so old index/ folders get rebuilt
 
 
 def find_codes(text: str) -> list[str]:
@@ -84,13 +108,45 @@ def strip_vehicle(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
 
+def expand_query(query: str) -> str:
+    """The query plus the manual's words for any warning light it names by its everyday name."""
+    extra = [words for rx, words in QUERY_SYNONYMS if rx.search(query)]
+    return " ".join([query, *extra])
+
+
+def clean_text(text: str) -> str:
+    """PDF text made searchable and readable: joins words split over lines, drops soft hyphens
+    and line breaks. Never used on warnings, which are quoted exactly as written."""
+    text = (text or "").replace("­\n", "").replace("­ ", "").replace("­", "")
+    text = re.sub(r"(\w)-\n(\w)", r"\1\2", text)
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def shorten(text: str, words: int) -> str:
+    parts = text.split()
+    return text if len(parts) <= words else " ".join(parts[:words]) + " …"
+
+
+def description_text(rec: dict) -> str:
+    """The cleaned description with the warning boxes cut out. Manual descriptions contain the
+    page's WARNING/CAUTION text too; it must reach the user only through safety_quotes()."""
+    text = clean_text(rec.get("description", ""))
+    for w in rec.get("warnings") or []:
+        w = clean_text(w)
+        for variant in (w, re.sub(r"(\w)- (\w)", r"\1\2", w)):
+            for v in (variant, variant.replace("(Continued)", "").strip()):
+                if v:
+                    text = text.replace(v, " ")
+    return re.sub(r"\s+", " ", text).strip()
+
+
 def record_text(rec: dict, with_warnings: bool = True) -> str:
     """The text that is chunked and embedded. The car name is left out on purpose.
 
     with_warnings=False is what the LLM sees: warnings are quoted only by safety_quotes(), so the
     LLM never gets the chance to reword them.
     """
-    parts = [f"{rec['code']} {rec['title']}".strip(), rec.get("description", "")]
+    parts = [clean_text(f"{rec['code']} {rec['title']}"), description_text(rec)]
     if rec.get("causes"):
         parts.append("Causes: " + "; ".join(rec["causes"]))
     if rec.get("steps"):
@@ -102,7 +158,7 @@ def record_text(rec: dict, with_warnings: bool = True) -> str:
 
 def chunk_record(rec: dict, size: int = config.CHUNK_SIZE_WORDS,
                  overlap: int = config.CHUNK_OVERLAP_WORDS) -> list[dict]:
-    header = f"{rec['code']} {rec['title']}".strip()
+    header = clean_text(f"{rec['code']} {rec['title']}")
     words = record_text(rec).split()
     if len(words) <= size:
         windows = [words]
@@ -128,17 +184,11 @@ def load_records(path: Path) -> list[dict]:
 
 
 def safety_quotes(rec: dict) -> list[str]:
-    """WARNING/CAUTION text from a manual record, word for word. Never generated."""
+    """The manual record's `warnings`, word for word. Never generated, and never taken from the
+    description: Pratham checked each warnings box against the PDF by eye; other text wasn't."""
     if not rec.get("vehicle"):
         return []
-    if rec.get("warnings"):
-        return [w for w in rec["warnings"] if w.strip()]
-    found = []
-    for text in [rec.get("description", ""), *rec.get("steps", [])]:
-        for sentence in re.split(r"(?<=[.!?])\s+", text):
-            if WARNING_RE.search(sentence):
-                found.append(sentence.strip())
-    return found
+    return [w for w in rec.get("warnings") or [] if w.strip()]
 
 
 # ------------------------------------------------------------------ embeddings
@@ -171,6 +221,7 @@ class Index:
     faiss_index: object
     bm25: object
     by_code: dict[str, list[str]] = field(default_factory=dict)
+    mil_pages: dict[str, list[str]] = field(default_factory=dict)  # car -> its check-engine-light records
 
 
 _INDEX: Index | None = None
@@ -196,7 +247,7 @@ def _fingerprint(records_path: Path) -> dict:
     digest = hashlib.sha256(records_path.read_bytes()).hexdigest()
     return {"records_sha256": digest, "embed_model": config.EMBED_MODEL,
             "chunk_size_words": config.CHUNK_SIZE_WORDS,
-            "chunk_overlap_words": config.CHUNK_OVERLAP_WORDS}
+            "chunk_overlap_words": config.CHUNK_OVERLAP_WORDS, "text_version": TEXT_VERSION}
 
 
 def build_index(records_path: Path | None = None, index_dir: Path | None = None) -> dict:
@@ -250,8 +301,25 @@ def _load_index() -> Index:
             by_code.setdefault(rec["code"], []).append(rid)
     _INDEX = Index(records=records, chunks=chunks,
                    faiss_index=faiss.read_index(str(index_dir / "faiss.index")),
-                   bm25=BM25Okapi([tokenize(c["text"]) for c in chunks]), by_code=by_code)
+                   bm25=BM25Okapi([tokenize(c["text"]) for c in chunks]), by_code=by_code,
+                   mil_pages=_find_mil_pages(records))
     return _INDEX
+
+
+def _find_mil_pages(records: dict[str, dict]) -> dict[str, list[str]]:
+    """Each car's malfunction-indicator (check engine light) records, by rule, not similarity.
+
+    A record counts if the light is named in its title or the first 30 words (later mentions are
+    usually a neighbouring section bleeding in). Records with warnings come first; at most 2.
+    """
+    found: dict[str, list[dict]] = {}
+    for rec in records.values():
+        if rec.get("vehicle"):
+            opening = " ".join(clean_text(rec.get("description", "")).split()[:30])
+            if MIL_RE.search(rec["title"]) or MIL_RE.search(opening):
+                found.setdefault(rec["vehicle"], []).append(rec)
+    return {car: [r["id"] for r in sorted(recs, key=lambda r: (not r.get("warnings"), r.get("page") or 0))][:2]
+            for car, recs in found.items()}
 
 
 # ------------------------------------------------------------------ retrieval
@@ -269,6 +337,8 @@ def _hybrid(query: str, vehicle: str, k: int, pool: int = 50, only_manual: bool 
     import numpy as np
     idx = _load_index()
     query = strip_vehicle(query) or query
+    if vehicle:
+        query = expand_query(query)
     qvec = embed([query], query=True)
     n = min(len(idx.chunks), max(pool, k) * 4)
     sims, ids = idx.faiss_index.search(qvec, n)
@@ -296,7 +366,8 @@ def _hybrid(query: str, vehicle: str, k: int, pool: int = 50, only_manual: bool 
         if cos is None:  # BM25-only hit: compute its cosine directly
             cos = float(idx.faiss_index.reconstruct(ci) @ qvec[0])
         best[rid] = _hit(idx.records[rid], score=round(score, 5), cosine=round(cos, 4),
-                         bm25=round(float(bm[ci]), 3), match="hybrid", text=chunk["text"])
+                         bm25=round(float(bm[ci]), 3), match="hybrid", text=chunk["text"],
+                         chunk_id=chunk["chunk_id"])
         if len(best) == k:
             break
     return list(best.values())
@@ -305,8 +376,8 @@ def _hybrid(query: str, vehicle: str, k: int, pool: int = 50, only_manual: bool 
 def retrieve(query: str, k: int = config.TOP_K) -> list[dict]:
     """Ranked hits, best first. Each hit is the record plus score, cosine, match, text.
 
-    Exact path: every OBD-II code in the query that exists in the data, score 1.0, then the most
-    relevant manual page of the car the user named (if any). Otherwise: hybrid BM25 + vector.
+    Exact path: every OBD-II code in the query that exists in the data, score 1.0, then the
+    check-engine-light page(s) of the car the user named (if any). Otherwise: hybrid BM25 + vector.
     """
     query = (query or "").strip()
     if not query:
@@ -322,14 +393,28 @@ def retrieve(query: str, k: int = config.TOP_K) -> list[dict]:
         if vehicle:
             exact += _manual_for_code(query, vehicle)
         return exact[:max(k, len(codes))]
-    return _hybrid(query, vehicle, k)
+    # a light on a named car is in that car's manual, not in the code list
+    return _hybrid(query, vehicle, k, only_manual=bool(vehicle and LIGHT_RE.search(query)))
 
 
 def _manual_for_code(query: str, vehicle: str) -> list[dict]:
-    """For a code question about a named car, that car's check-engine page, if relevant."""
-    hits = _hybrid(query + " check engine light malfunction indicator lamp warning", vehicle,
-                   k=1, only_manual=True)
-    return [h for h in hits if h["cosine"] >= config.MANUAL_THRESHOLD]
+    """For a code question about a named car: that car's check-engine-light page(s).
+
+    A stored powertrain code is what turns that light on, so the page is chosen by rule (see
+    _find_mil_pages), not by how similar it is to the query. cosine is still the real similarity.
+    """
+    idx = _load_index()
+    rids = idx.mil_pages.get(vehicle, [])
+    if not rids:
+        return []
+    qvec = embed([strip_vehicle(query) or query], query=True)[0]
+    cos = {}
+    for ci, chunk in enumerate(idx.chunks):
+        if chunk["record_id"] in rids:
+            sim = float(idx.faiss_index.reconstruct(ci) @ qvec)
+            cos[chunk["record_id"]] = max(sim, cos.get(chunk["record_id"], -1.0))
+    return [_hit(idx.records[rid], score=0.5, cosine=round(cos.get(rid, 0.0), 4), bm25=0.0,
+                 match="manual", text=record_text(idx.records[rid])) for rid in rids]
 
 
 # ------------------------------------------------------------------ decision
@@ -367,6 +452,7 @@ Answer ONLY from the numbered sources. Put the source number after every sentenc
 Cover, as far as the sources allow: what the code or light means, likely causes, and what to check or fix.
 Use plain language and at most 180 words. Use short bullet lists for causes and steps.
 Do not add facts, numbers, costs or advice the sources don't contain.
+If the sources give no causes or fixes for a code, say in one sentence that they only give its meaning. Never supply causes or fixes from general knowledge.
 Do not write safety warnings; they are added separately from the car's manual.
 If the sources don't answer the question, reply with exactly: INSUFFICIENT"""
 
@@ -401,6 +487,24 @@ def _llm_answer(query: str, hits: list[dict]) -> str | None:
         return None
 
 
+def _passage(h: dict, words: int = 120) -> str:
+    """The part of a record to show: for a manual page found by search, the chunk that matched
+    (long sections cover several lights); otherwise the start of the description. Never the
+    warnings, which are shown only as quotes."""
+    desc = description_text(h)
+    chunk_id = h.get("chunk_id", "")
+    if h.get("vehicle") and h.get("match") == "hybrid" and "#" in chunk_id:
+        i = int(chunk_id.rsplit("#", 1)[1])
+        header_len = len(clean_text(f"{h['code']} {h['title']}").split())
+        all_words = record_text(h).split()
+        start = i * (config.CHUNK_SIZE_WORDS - config.CHUNK_OVERLAP_WORDS)
+        window = all_words[max(start, header_len):min(start + config.CHUNK_SIZE_WORDS,
+                                                       header_len + len(desc.split()))]
+        if window:
+            return ("… " if start > header_len else "") + shorten(" ".join(window), words)
+    return shorten(desc, words)
+
+
 def _extractive_answer(hits: list[dict]) -> str:
     """An answer assembled from the records themselves, every line cited."""
     parts = []
@@ -409,12 +513,15 @@ def _extractive_answer(hits: list[dict]) -> str:
         if h.get("vehicle"):
             name += f" ({h['vehicle']} owner's manual" + (f", p. {h['page']})" if h.get("page") else ")")
         lines = [f"**{name}** [{n}]"]
-        if h.get("description"):
-            lines.append(f"{h['description']} [{n}]")
+        passage = _passage(h)
+        if passage:
+            lines.append(f"{passage} [{n}]")
         if h.get("causes"):
             lines.append("Likely causes:\n" + "\n".join(f"- {c} [{n}]" for c in h["causes"]))
         if h.get("steps"):
             lines.append("What to check or fix:\n" + "\n".join(f"{i}. {s} [{n}]" for i, s in enumerate(h["steps"], 1)))
+        if h["code"] and not h.get("causes") and not h.get("steps"):
+            lines.append(f"My sources give only the meaning of {h['code']}, not its causes or fixes. [{n}]")
         parts.append("\n\n".join(lines))
     return "\n\n---\n\n".join(parts)
 
@@ -477,7 +584,10 @@ def _answer(query: str) -> dict:
             notes.append(note)
         hits = retrieve(query, k=config.TOP_K)
         if not any(h["match"] == "exact" for h in hits):
-            return _declined("unknown_code", " ".join(notes), confidence=0.0)
+            known = sorted(idx.by_code)
+            cover = (f" My code list has {len(known)} generic codes, {known[0]} to {known[-1]}."
+                     if known else "")
+            return _declined("unknown_code", " ".join(notes) + cover, confidence=0.0)
         confidence = 1.0
         for h in hits:
             if h["code"] and is_manufacturer_specific(h["code"]):
@@ -493,8 +603,11 @@ def _answer(query: str) -> dict:
                 f"I couldn't match that to one page of the {vehicle} owner's manual or to one trouble "
                 "code. Please share the OBD-II code from a scanner (for example P0420).")
             return _declined(reason, text, confidence=confidence)
-        # answer from the hits that are about as relevant as the best one (RRF order kept)
-        hits = [h for h in hits if h["cosine"] >= max(config.DECLINE_THRESHOLD, confidence - 0.05)][:3]
+        # answer from the hits about as relevant as the best one, best first: the decision was
+        # made on that hit, so it must lead (and if it is a page of the user's manual, pages lead)
+        hits = [h for h in hits if h["cosine"] >= max(config.DECLINE_THRESHOLD, confidence - 0.05)]
+        hits.sort(key=lambda h: (top_is_manual and h.get("vehicle") != vehicle, -h["cosine"]))
+        hits = hits[:3]
 
     # Safety first: word for word from the manual of the car the user named, nothing else.
     safety_lines, safety_cited = [], set()
@@ -508,7 +621,7 @@ def _answer(query: str) -> dict:
     body = _llm_answer(query, hits)
     mode = "llm"
     if body is None or body.strip() == "INSUFFICIENT":
-        if body is not None and not codes:
+        if body is not None and not codes and not safety_lines:
             return _declined("low_confidence", LOW_CONFIDENCE_TEXT, confidence=confidence)
         body, mode = _extractive_answer(hits), "extractive"
     body, cited = _clean_citations(body, len(hits))

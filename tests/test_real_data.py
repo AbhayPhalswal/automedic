@@ -1,0 +1,64 @@
+"""Checks on Pratham's real records. Skipped until data/clean/records.jsonl is there.
+
+Builds a throwaway index (~10 s after the model is cached). Extractive mode: no API key needed.
+Run: pytest tests/test_real_data.py
+"""
+import csv
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+import config  # noqa: E402
+import pipeline  # noqa: E402
+
+pytestmark = pytest.mark.skipif(not config.RECORDS_PATH.exists(), reason="records.jsonl not merged yet")
+TUNE_SET = ROOT / "tests" / "tune_set.csv"
+
+
+@pytest.fixture(scope="module", autouse=True)
+def real_index(tmp_path_factory):
+    mp = pytest.MonkeyPatch()
+    mp.setenv("AUTOMEDIC_LLM", "extractive")
+    pipeline.configure(config.RECORDS_PATH, tmp_path_factory.mktemp("real_index"))
+    yield
+    pipeline.configure()
+    mp.undo()
+
+
+def test_tune_set_retrieval_hit_at_3():
+    with TUNE_SET.open(encoding="utf-8", newline="") as fh:
+        rows = [r for r in csv.DictReader(fh) if r["relevant_ids"]]
+    misses = []
+    for r in rows:
+        rel = set(r["relevant_ids"].split(";"))
+        hits = pipeline.retrieve(r["query"], k=3)
+        if not rel & ({h["id"] for h in hits} | {h["code"] for h in hits}):
+            misses.append(r["query"])
+    assert not misses, misses
+
+
+def test_every_check_engine_page_found():
+    assert set(pipeline._load_index().mil_pages) == set(config.VEHICLES)
+
+
+def test_warnings_never_reach_the_llm():
+    for rec in pipeline._load_index().records.values():
+        context = pipeline.record_text(rec, with_warnings=False)
+        for w in rec.get("warnings") or []:
+            middle = " ".join(pipeline.clean_text(w).split()[2:10])
+            assert middle not in context, rec["id"]
+
+
+@pytest.mark.parametrize("query,car,page", [("P0300 on my WagonR", "WagonR", 78),
+                                            ("p 0420 on my creta", "Creta", 107)])
+def test_code_on_a_car_quotes_its_check_engine_warning(query, car, page):
+    out = pipeline.answer(query)
+    assert out["answer"].startswith(f"> ⚠️ **From the {car} owner's manual, p. {page}:**")
+
+
+def test_unknown_and_off_topic_declined():
+    assert pipeline.answer("What is P1234?")["reason"] == "unknown_code"
+    assert pipeline.answer("best pizza in Delhi")["reason"] == "low_confidence"

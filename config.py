@@ -64,18 +64,19 @@ TEST_SET_COLUMNS = ["id", "query", "expected", "expected_reason", "relevant_ids"
 # --------------------------------------------- retrieval (Abhay owns)
 EMBED_MODEL = "BAAI/bge-small-en-v1.5"   # free, 384-dim, runs on CPU via fastembed
 QUERY_PREFIX = "Represent this sentence for searching relevant passages: "
-CHUNK_SIZE_WORDS = 200      # ~260 tokens, well under bge-small's 512-token limit
-CHUNK_OVERLAP_WORDS = 40    # 20% overlap; most records fit in one chunk
+CHUNK_SIZE_WORDS = 120      # ~160 tokens. Chosen on the real data: long manual sections cover several
+CHUNK_OVERLAP_WORDS = 30    # lights, and 120/30 put the right page first for 15/16 light questions (200/40: 13/16)
 TOP_K = 5
 RRF_K = 60                  # Reciprocal Rank Fusion constant (Cormack et al., 2009)
 
 # Decline thresholds on the best hit's cosine similarity (not on the RRF score,
 # which is rank-based). Only questions without an OBD-II code use them.
-# PROVISIONAL: set from the hand-written fixture. Re-tune on the real data and
-# Harsha's test set with `python pipeline.py tune` and paste the result here.
-DECLINE_THRESHOLD = 0.59    # below this: decline (low_confidence)
-ANSWER_THRESHOLD = 0.77     # generic code record at or above this: answer; between: ask for the code
-MANUAL_THRESHOLD = 0.73     # manual page of the user's car at or above this: answer
+# Tuned on the real records with `python pipeline.py tune tests/tune_set.csv` (32 questions,
+# balanced accuracy 0.867). Tuned on Abhay's own set, not on Harsha's test_set.csv, so the
+# evaluation on test_set.csv stays an honest, held-out check.
+DECLINE_THRESHOLD = 0.58    # below this: decline (low_confidence)
+ANSWER_THRESHOLD = 0.80     # generic code record at or above this: answer; between: ask for the code
+MANUAL_THRESHOLD = 0.67     # manual page of the user's car at or above this: answer
 
 # ------------------------------------------------- generation (Abhay owns)
 # "gemini" uses GEMINI_API_KEY from the environment; with no key, or with
