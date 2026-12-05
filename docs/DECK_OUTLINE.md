@@ -84,15 +84,21 @@ held out from tuning, but it isn't independent.
 - **Gemini, now and then, explains a term from general knowledge** (for example, what an idle
   control system does), even though the prompt forbids it. It was caught by the groundedness check
   (2 of 21 answers, read by hand).
+- **Fixed after the evaluation**, and measured separately so the held-out 34/37 stays the
+  headline:
+  - "air bag" now counts as "airbag";
+  - price, cost and service questions are declined by rule;
+  - the follow-up questions stay on the car, the light and the code.
+  - On the same 37 questions this gives 36/37, but that number isn't held out
+    (`tests/results/after_fixes/`).
 
 ## 7. Limits and next steps (0:15)
 - Meanings only, three cars, and only the warning-light pages of their manuals.
 - The follow-up chat is checked by scripted tests, not by the 37-question evaluation.
 - Next:
   - add causes and fixes from a source we're allowed to use;
-  - fix "air bag";
-  - add a decline rule for price and service questions;
-  - add a multi-turn test set.
+  - ask follow-up questions about smells, noises and leaks instead of declining them;
+  - add a multi-turn test set, written by someone who didn't build the pipeline.
 - Team:
   - data: Pratham;
   - pipeline and evaluation: Abhay;

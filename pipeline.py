@@ -65,6 +65,17 @@ NO_LIGHT_RE = re.compile(r"\b(no|not\s+any|without\s+any|none\s+of\s+the)\s+(war
                          re.IGNORECASE)
 
 
+# Car questions the data can't answer: prices and costs, insurance and loans, servicing schedules,
+# "best X" recommendations. Declined by rule (no code in the question; a code is still explained).
+OUT_OF_SCOPE_RE = re.compile(
+    r"\b(price[sd]?|pricing|costs?|costing|expensive|cheap(est)?|rupees|lakhs?|on[\s-]?road|"
+    r"ex[\s-]?showroom|insurance|emi|loan|resale|"
+    r"servic(e|ing)\s+(schedule|interval|cost|charges?|due)|"
+    r"how\s+often\s+(should|do|must)\s+i\s+(service|change)|"
+    r"(best|recommended|good)\s+(engine\s+)?(oil|tyres?|tires?|battery|brand|coolant|car)|"
+    r"which\s+(is\s+the\s+)?best)\b", re.IGNORECASE)
+
+
 def mentions_light(text: str) -> bool:
     """The text is about a warning light that is on (not "no lights on the dashboard")."""
     return bool(LIGHT_RE.search(NO_LIGHT_RE.sub(" ", text or "")))
@@ -441,9 +452,15 @@ def _manual_for_code(query: str, vehicle: str) -> list[dict]:
 
 
 # ------------------------------------------------------------------ decision
+def _light_tokens(text: str) -> list[str]:
+    """Tokens for matching light names: "air bag" and "airbag" are the same light (the Creta
+    manual writes "Air bag warning light"). Only for the check below; shown text is unchanged."""
+    return tokenize(re.sub(r"\bair[\s-]+bag", "airbag", text or "", flags=re.IGNORECASE))
+
+
 def _light_terms(query: str) -> list[str]:
     """The words of a light question that say which light: 'oil light on my Nexon' -> ['oil']."""
-    return [t for t in tokenize(strip_vehicle(query)) if t not in GENERIC_LIGHT_WORDS and len(t) > 1]
+    return [t for t in _light_tokens(strip_vehicle(query)) if t not in GENERIC_LIGHT_WORDS and len(t) > 1]
 
 
 def _names_light(query: str, rec: dict) -> bool:
@@ -457,9 +474,9 @@ def _names_light(query: str, rec: dict) -> bool:
     rarest = lambda ts: max(ts, key=lambda t: idf.get(t, float("inf")))  # noqa: E731
     wanted = {rarest(terms)}
     for rx, words in QUERY_SYNONYMS:
-        if rx.search(query) and (alt := [t for t in tokenize(words) if t not in GENERIC_LIGHT_WORDS]):
+        if rx.search(query) and (alt := [t for t in _light_tokens(words) if t not in GENERIC_LIGHT_WORDS]):
             wanted.add(rarest(alt))
-    tokens = set(tokenize(record_text(rec)))
+    tokens = set(_light_tokens(record_text(rec)))
     return any(t in tokens if len(t) <= 4 else any(tok.startswith(t[:6]) for tok in tokens)
                for t in wanted)
 
@@ -469,7 +486,11 @@ def _assess(query: str, hits: list[dict]) -> tuple[list[dict], float, bool, str 
 
     For a light on a named car, only pages that name that light count; if none does, the light
     isn't in the pages we have, so ask for the code rather than answer from a neighbouring page.
+    Prices, costs, insurance, servicing schedules and "best X" questions are declined by rule: the
+    data has none of that, but naming a car pulls their similarity into the "ask" band.
     """
+    if OUT_OF_SCOPE_RE.search(query):
+        return [], 0.0, False, "low_confidence"
     if find_vehicle(query) and not find_codes(query) and mentions_light(query):
         hits = [h for h in hits if _names_light(query, h)]
         if not hits:
@@ -618,6 +639,9 @@ def _declined(reason: str, text: str, **extra) -> dict:
 LOW_CONFIDENCE_TEXT = ("Sorry, I can only help with car trouble: OBD-II trouble codes and the warning "
                        "lights of the WagonR, Creta and Nexon. Tell me what your car is doing, which "
                        "light is on, or the code your scanner shows.")
+OUT_OF_SCOPE_TEXT = ("Sorry, I can't help with prices, costs, insurance, servicing schedules or "
+                     "product recommendations: my sources only cover what trouble codes and the "
+                     "warning lights of the WagonR, Creta and Nexon mean. Ask me about a light or a code.")
 GREETING_TEXT = ("Hi! I'm AutoMedic. Tell me what your car is doing, which warning light is on, or the "
                  "code your scanner shows (like P0420). I know the warning lights of the WagonR, Creta "
                  "and Nexon.")
@@ -626,7 +650,8 @@ THANKS_TEXT = "You're welcome! If another light or code comes up, just ask."
 DIAGNOSE_PROMPT = """You are AutoMedic, a friendly car helper chatting with a car owner.
 What they have described so far could come from several different faults, so you can't answer yet.
 Reply like a calm, friendly mechanic: one short sentence that shows you understood, then at most three short questions, as a bullet list, that would narrow it down.
-Useful questions: which car it is (AutoMedic knows the Maruti Suzuki WagonR, Hyundai Creta and Tata Nexon); whether a warning light is on and what it looks like (colour, steady or blinking); when it happens; and whether they can read the trouble code with an OBD-II scanner (for example P0420).
+Ask only about these four things: which car it is (AutoMedic knows the Maruti Suzuki WagonR, Hyundai Creta and Tata Nexon); whether a warning light is on and what it looks like (colour, steady or blinking); what the car is doing and when it happens; and the trouble code from an OBD-II scanner (for example P0420).
+Never ask about anything else: not prices, places, model variants, or what they want to buy.
 Don't ask about anything they have already told you.
 Only ask. Never name possible causes, faulty parts or fixes, and never give advice or safety instructions.
 Talk only about their car. At most 80 words."""
@@ -729,8 +754,9 @@ def _llm_questions(search: str, vehicle: str, light_missing: bool,
     lines.append(f"Owner: {said}")
     known = [f"Car: {vehicle}." if vehicle else "Car: not said yet."]
     if light_missing:
-        known.append(f"AutoMedic doesn't have the page of the {vehicle} owner's manual for the light "
-                     "they asked about. Say so in a few words, then ask.")
+        known.append(f"AutoMedic has the {vehicle} owner's manual, but not a page about the light they "
+                     f"asked about. Start with: \"The {vehicle} manual pages I have don't cover that "
+                     "light.\" Then ask.")
     try:
         from google import genai
         from google.genai import types
@@ -775,7 +801,8 @@ def _answer(query: str, history: list[dict] | None = None, said: str = "") -> di
         hits, confidence, top_is_manual, forced = _assess(query, retrieve(query, k=config.TOP_K))
         reason = forced or decide(confidence, top_is_manual, *_thresholds())
         if reason == "low_confidence":
-            return _declined(reason, LOW_CONFIDENCE_TEXT, confidence=confidence)
+            text = OUT_OF_SCOPE_TEXT if OUT_OF_SCOPE_RE.search(query) else LOW_CONFIDENCE_TEXT
+            return _declined(reason, text, confidence=confidence)
         if reason == "need_code":
             text, mode = _ask_questions(query, vehicle, bool(forced and vehicle), history, said or query)
             return _declined(reason, text, confidence=confidence, mode=mode)
